@@ -1,0 +1,19 @@
+import{t as e}from"./index-D9kEBCVi.js";async function t({modal:t,escape:n,resolve:r,statusText:i}){t(`Firebase account`,`<p>Connecting to Firebase…</p>`);try{let a=await e(()=>import(`./cloud-qoyDubTg.js`),[]);await a.accountReady;let o=document.querySelector(`dialog`);function s(){let e=a.account();t(`Firebase account`,e?`
+        <p>Signed in as ${n(e.email)}</p>
+        <p>Personal kitchen · <strong data-sync>${n(i())}</strong></p><p>Changes sync automatically. Use these controls to resolve conflicting edits.</p>
+        <div class="flex wrapline">
+          <button class="btn" data-cloud="save">Keep this copy</button>
+          <button class="btn secondary" data-cloud="load">Use cloud copy</button>
+          <button class="btn secondary" data-cloud="push">${a.pushEnabled()?`Disable web push`:`Enable web push`}</button>
+          <button class="link" data-cloud="logout">Sign out</button>
+        </div><p id="cloud-status" role="status"></p>`:`
+        <button class="btn" data-cloud="google">Continue with Google</button>
+        <form id="cloud-login">
+          <label>Email<input name="email" type="email" autocomplete="email" required></label>
+          <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
+          <div class="flex wrapline">
+            <button class="btn" type="submit" value="login">Sign in</button>
+            <button class="btn secondary" type="submit" value="create">Create account</button>
+          </div>
+          <button class="link" type="button" data-cloud="reset">Send password reset email</button>
+        </form><p id="cloud-status" role="status"></p>`);let c=o.querySelector(`#cloud-status`),l=[...o.querySelectorAll(`[data-cloud], #cloud-login button`)];async function u(e){l.forEach(e=>e.disabled=!0),c.textContent=`Working…`;try{c.textContent=await e()??``}catch(e){c.textContent={"auth/popup-blocked":`Allow pop-ups for Sprout or sign in with your email.`,"auth/operation-not-allowed":`This sign-in method needs to be enabled in Firebase.`,"auth/invalid-credential":`Check your email and password.`,"auth/email-already-in-use":`An account already uses this email. Sign in or reset the password.`,"auth/weak-password":`Choose a password with at least six characters.`,"auth/unauthorized-domain":`Add this site's domain in Firebase Authentication settings.`,"auth/popup-closed-by-user":`The Google sign-in window closed. Try again.`,"permission-denied":`Firestore denied access. Deploy the Sprout Security Rules.`}[e.code]??e.message}finally{l.forEach(e=>e.disabled=!1)}}let d={google:async()=>{await a.google(),c.isConnected&&o.open&&s()},logout:async()=>{await a.logout(),c.isConnected&&o.open&&s()},reset:async()=>{let e=o.querySelector(`[name=email]`);return e.reportValidity()?(await a.resetPassword(e.value),`If an account exists, check your inbox for a reset link.`):`Enter your email address.`},save:()=>r(!0),load:()=>r(!1),push:async()=>{let e=a.pushEnabled();return e?await a.disablePush():await a.registerPush(),o.querySelector(`[data-cloud="push"]`).textContent=e?`Enable web push`:`Disable web push`,e?`Web push disabled.`:`Browser registered for web push.`}};o.querySelectorAll(`[data-cloud]`).forEach(e=>{e.onclick=()=>u(d[e.dataset.cloud])});let f=o.querySelector(`#cloud-login`);f&&(f.onsubmit=e=>{e.preventDefault(),e.stopPropagation();let t=e.submitter?.value===`create`,{email:n,password:r}=Object.fromEntries(new FormData(f));u(async()=>{await a.login(n,r,t),c.isConnected&&o.open&&s()})})}o.open&&o.querySelector(`h2`)?.textContent===`Firebase account`&&s()}catch{document.querySelector(`dialog[open] h2`)?.textContent===`Firebase account`&&t(`Firebase account`,`<p>Could not load Firebase. Check your connection and try again.</p>`)}}export{t as openCloud};
