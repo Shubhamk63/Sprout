@@ -1,38 +1,84 @@
-# Sprout · Smart Food Saver
+# Sprout
 
-A browser-based college project for preventing household food waste. The demo starts with 12 sample items and a simulated history. The profile button opens Settings. Switch to the personal kitchen for an empty inventory, or reset the demo before presenting.
+Sprout is a food-waste reduction web application for household kitchens. It tracks food, expiry dates, quantities and storage locations, then helps users consume food in time through reminders, recipes, shopping suggestions and insights.
 
-## Present without installing anything
+## Project purpose
 
-Open Sprout.html in a current desktop browser with JavaScript and local storage enabled. Use a normal browser window. The fonts, food artwork, recipes and English OCR model are bundled. The browser may restrict file storage and notifications. For the most reliable setup use localhost as described below.
+Food is often wasted because people forget what they purchased or miss a printed date. Sprout turns kitchen records into actions. A user adds an item manually or scans a label, reviews the suggested name and date, receives use-soon reminders, records consumption or waste, and uses the shopping and recipe tools to plan the next meal.
 
-## Presentation walkthrough
+## Features
 
-1. Open Settings and reset the demo to set sample dates relative to today. Change the first name if desired. Explain that the records are illustrative.
-2. Open Fresh milk. The printed date is four days away, but it was opened yesterday with a two-day after-opening period. Its reminder is tomorrow. At 200 ml/day, 500 ml in stock leaves an estimated 300 ml when tomorrow begins.
-3. Open Shopping. Enter Fresh milk, 800, ml. The shopping suggestion is 300 ml because the kitchen already has 500 ml. Bought lets you confirm the actual purchase quantity, label details and price before adding it to inventory.
-4. Open the suggested pasta recipe to see matching ingredients. Bookmark it, then open Inventory and record part of an item as consumed. Open Insights to show the updated outcome and value.
-5. Try Scan label with sample-label.png. Review the proposed date and product before saving. For a real package use a sharp, straight-on photo with a clear English label. The parser suggests labelled dates in day/month/four-digit-year order. A scan may miss or misread text.
-6. The bell lists upcoming and past reminders. The storage guide is linked on Overview and in the footer.
+- Inventory tracking with quantity, unit, category, storage location, price, notes and opening date.
+- Use-by, best-before and personal reminder dates, including after-opening guidance.
+- On-device label scanning with Tesseract.js OCR.
+- Product-name suggestions that ignore ingredients and nutrition text.
+- Date recognition for formats such as 22/12/2026, 22 DEC 2026 and DEC 22, 2026.
+- Shopping planning that accounts for food already in stock.
+- Recipe matching from available ingredients.
+- Consumption and discard logging.
+- Insights for use rate, value consumed and a simple waste forecast.
+- Browser reminders and optional Firebase Cloud Messaging registration.
+- Google and email/password authentication in the served build.
+- Per-user Firestore synchronization with local browser caching.
+- Responsive mobile and desktop interface.
 
-## Running from a local server
+## Technology
 
-From the extracted project folder run `python3 -m http.server 5173 --directory dist` or on Windows `py -m http.server 5173 --directory dist`. Visit http://localhost:5173. No npm install is needed to serve dist. Keep the terminal open.
+The frontend uses HTML, CSS and modern JavaScript. Vite creates development and production builds. Firebase Authentication manages accounts. Cloud Firestore stores each signed-in user's kitchen under that user's Firebase UID. Tesseract.js performs OCR in the browser. Service workers support web push registration. Playwright is used for browser checks.
 
-## Development
+## Important files
 
-Use Node 22.12+ or Node 24. Run `npm ci`, then `npm run dev`. Run `npm run build` to regenerate dist and Sprout.html. Deploy dist at the domain root on any static HTTPS host. Run `npx playwright install chromium`, then `npm test`. To include the served site run `npm test -- http://localhost:5173` with the server running. Set CHROME to an existing Chromium executable if preferred. Tests use a fresh browser context, loading the standalone HTML through a mocked document request with network access disabled, and create overview.png and sample-label.png.
+- app.js contains the main user interface and application behaviour.
+- scanner.js contains OCR cleanup, food-name matching and date parsing.
+- data.js contains food categories, recipes, tips and demo data.
+- sync.js manages per-user Firestore synchronization and local drafts.
+- cloud.js and cloud-ui.js contain Firebase account and messaging integration.
+- styles.css contains the responsive design.
+- public contains OCR, image and service-worker assets.
+- functions contains the optional scheduled reminder function.
+- firestore.rules contains Firestore access rules.
+- FIREBASE.md contains deployment and notification instructions.
+- dist contains the generated production build.
 
-## What the calculations mean
+## Run locally
 
-- The reminder is the earlier available date from the entered date and the opening date plus verified days. A best-before date concerns quality. Follow use-by and storage instructions. Sprout does not detect spoilage.
-- The waste forecast subtracts full days remaining times the daily amount you supply from the quantity in that record, with a floor of zero. Each batch is estimated separately. Divide your usual amount between batches if tracking several. This simple estimate does not learn habits or guarantee waste.
-- Shopping subtracts non-past stock with the same trimmed name (ignoring case) and unit. It flags different units and shows previous discards. No unit conversions are assumed.
-- Recipe matching compares selected main ingredients by name, excludes past dates and prioritizes upcoming reminders. Four curated recipes include instructions for two portions. Check ingredients and quantities before cooking.
-- Use rate counts consumed actions divided by consumed plus discarded actions. A partial action counts once. Values reflect proportional purchase costs, not proven savings. Deleting a record does not count as waste.
-- Demo and signed-out personal records stay in localStorage, tied to the browser and origin. Changing ports, moving files, clearing site data or using private windows can hide or erase records. Use one tab at a time. Household roles are local preferences.
-- Optional browser reminders require permission and a supported environment. The app checks when loaded, after changes and when the date changes while open. Notifications can be suppressed by the OS. The served build includes optional Firebase sign-in, automatic personal kitchen sync, and web push registration. See FIREBASE.md for deployment and notification delivery.
+Install Node.js 22 LTS or a later supported Node.js release.
+
+    npm ci
+    npm run dev
+
+To serve the generated build without installing dependencies:
+
+    python3 -m http.server 5173 --directory dist
+
+Then open http://localhost:5173. Regenerate the production build with npm run build.
+
+## Test
+
+Install Chromium for Playwright if necessary, then run npm test. The checks cover inventory, analytics, shopping, recipes, responsive layout, OCR parsing, offline behaviour and the standalone build. Firebase emulator checks cover account creation, sign-in, synchronization, sign-out and account isolation.
+
+## Firebase setup
+
+Enable Email/Password and Google providers in Firebase Authentication, create a Cloud Firestore database, deploy firestore.rules, add the production domain under Authentication Settings Authorized domains, and configure web push if browser notifications are required.
+
+The logical data location is users/{uid}/kitchens/personal. Firestore rules must require an authenticated user and restrict access to that user's UID. Never place a Firebase Admin key or server credential in frontend files.
+
+The optional scheduled reminder function requires the Firebase Blaze plan because it uses scheduled Cloud Functions. Browser reminders can be demonstrated without scheduled server delivery. See FIREBASE.md for the deployment workflow.
+
+## OCR and data limitations
+
+OCR is an assistance feature. It works best with a sharp, straight-on photo where the product name and printed date are visible. Glare, curved packaging, small text, unusual fonts, low contrast and non-English labels can reduce accuracy. Sprout always shows a review step so the user can correct the result before saving. Unpackaged food usually has no printed expiry label, so it is entered manually or tracked with a personal reminder.
+
+Sprout does not determine whether food is spoiled and does not replace package instructions. The waste forecast is an estimate based on the user's entered daily amount.
+
+## Privacy and security
+
+Personal kitchen data is tied to the authenticated Firebase UID. The browser keeps a local cache for continuity while offline. Firebase Authentication and Firestore Security Rules provide the account boundary. OCR processing happens in the browser, so the label image is not uploaded by the scanner itself.
+
+## Future work
+
+Possible extensions include barcode scanning, multilingual OCR, receipt import, improved produce recognition, unit conversion, household roles, native mobile push delivery and larger regional food dictionaries.
 
 ## Credits
 
-The application uses DM Sans, Lucide, Tesseract.js and its English trained data. See licenses. The food illustrations and recipe imagery were generated for this project.
+Sprout uses DM Sans, Lucide, Tesseract.js and the Tesseract English trained data. License notices are stored in licenses/.

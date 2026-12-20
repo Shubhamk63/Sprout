@@ -1,7 +1,7 @@
 {
   "name": "sprout",
   "version": "1.0.0",
-  "description": "",
+  "description": "Sprout is a food-waste reduction web app with inventory tracking, expiry reminders, OCR label scanning, recipes, shopping planning, insights, and Firebase account sync.",
   "scripts": {
     "test": "node test.mjs",
     "build": "vite build && node standalone.mjs",
