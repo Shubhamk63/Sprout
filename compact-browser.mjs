@@ -12,7 +12,7 @@ const server=createServer((req,res)=>{
  /^(transformers|ort-wasm)/.test(f)?resolve(root,'node_modules/@huggingface/transformers/dist',f):resolve(root,f.endsWith('.onnx')?'onnx':'.',f);
  if(!existsSync(file))return res.writeHead(404).end();
  res.setHeader('Content-Type',f.endsWith('js')?'application/javascript':f.endsWith('.wasm')?'application/wasm':f.endsWith('.png')?'image/png':'application/octet-stream');
- if(f==='compact-vision.js')return res.end(readFileSync(file,'utf8').replace(/const library=.*/, 'const library=location.origin+"/";').replace('t.env.allowLocalModels=false;', 't.env.allowLocalModels=false;t.env.remoteHost=location.origin+"/";'));
+ if(!process.env.ONLINE && f==='compact-vision.js')return res.end(readFileSync(file,'utf8').replace(/const library=.*/, 'const library=location.origin+"/";').replace('t.env.allowLocalModels=false;', 't.env.allowLocalModels=false;t.env.remoteHost=location.origin+"/";'));
  res.setHeader('Content-Length',statSync(file).size);
  createReadStream(file).pipe(res);
 });
@@ -21,7 +21,9 @@ const browser=await chromium.launch({executablePath:process.env.CHROME||'/usr/bi
 try{
 const p=await browser.newPage({viewport:{width:390,height:844}});
 p.on('pageerror',e=>console.log(e.message));
-await p.route('**/*',r=>r.request().url().startsWith('http://127.0.0.1:')?r.continue():r.abort());
+p.on('requestfailed',r=>console.log(r.failure()?.errorText,new URL(r.url()).hostname));
+p.on('response',r=>console.log(r.status(),new URL(r.url()).pathname.split('/').pop()));
+if(!process.env.ONLINE)await p.route('**/*',r=>r.request().url().startsWith('http://127.0.0.1:')?r.continue():r.abort());
 await p.goto('http://127.0.0.1:'+server.address().port);
 for(const f of process.argv.slice(2)){
  console.log(f,await p.evaluate(async f=>{

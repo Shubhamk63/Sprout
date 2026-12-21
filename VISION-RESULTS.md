@@ -178,3 +178,9 @@ stamp5.png [
 ]
 blank.png [ 4, [], null ]
 ~~~
+
+## Cold download and mobile layout, 21 December 2026
+
+A clean Chromium 156 Linux session, viewport 390 × 844, loaded the actual pinned Transformers.js 3.8.1 library, tokenizer, SmolVLM-256M-Instruct q4 weights and WASM from jsDelivr and Hugging Face. Run ONLINE=1 node compact-browser.mjs stamp3.png to repeat on the prepared caramel popcorn crop. One sample took 171,021 ms including download and both readings. It returned 2026-05-12 with type Unknown and no selected date. This repeats a prior fixture, so it adds no new accuracy evidence. A real phone, other network conditions and the hosted signed-in flow were not measured.
+
+The scanner now defaults to the local stamp reader if the browser model is unavailable. It waits for explicit selection before downloading. The local reader timeout increased to five minutes. Run npm run build and then node vision-offline.test.mjs and SLOW=1 node vision-offline.test.mjs. Both passed. A blocked model download and a simulated delayed download with manual bypass preserved a typed date and left review available. The bypass stops waiting for the result. The browser can continue downloading. The three GS1 date formats passed again and a conflicting OCR stamp required review.

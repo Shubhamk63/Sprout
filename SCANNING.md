@@ -1,4 +1,15 @@
-# Reading dates in Sprout
+# Scan a package in Sprout
+
+Sign in to the hosted app and choose **Scan label**. For the current source build run npm ci and npm run build. Older standalone downloads can have a different scanner.
+
+- **On-device vision model** uses an installed multimodal browser model when available. It can suggest a product name and labeled date.
+- **Local stamp VLM** is the default when the browser model is unavailable. Choose a photo, drag a box around the printed date and its caption, then tap **Scan selection**. Enter the product name manually. Use Wi-Fi for the first scan (about 290 MB). You can switch to manual entry while it loads. The download may continue.
+- **Read barcode only** checks for a GS1 date without a model download. Most shop barcodes only identify the product. Sprout does not open links found in codes.
+- **Printed text (OCR)** is a separate option for product names and stamps. The notes below describe this option in the standalone demo.
+
+A stamp without a caption may be a production date. Check the date type and every digit on the package before saving. Two model readings can agree and still be wrong. Retake photos when digits are hidden. Photos are processed locally. The model hosts receive download requests.
+
+## Standalone OCR demo
 
 Download [Sprout.html](https://github.com/Shubhamk63/Sprout/raw/refs/heads/main/Sprout.html) and open it in Chrome. This file starts in a local demo kitchen. Sign-in and cloud sync belong to the connected web build.
 

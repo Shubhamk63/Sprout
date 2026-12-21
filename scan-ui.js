@@ -1,5 +1,5 @@
 import {readCompact} from "./compact-vision.js";
-import {visionRead} from "./vision.js";
+import {visionRead,visionAvailable} from "./vision.js";
 import {readPackageCode} from "./package-code.js";
 import { readNeural } from "./neural-reader.js";
 import { openPhoto, rotatePhoto, readLabel, analyseReads, mergeResults } from "./scanner.js";
@@ -8,7 +8,7 @@ export function showScanner({modal,edit,createWorker,dialog,esc,button,ico}) {
   modal("Scan a label",`<section class="label-reader">
     <p>Include the date and its label. Photos stay on your device.</p>
     <label>Photo reader<select id="reader-mode"><option value="vision">On-device vision model</option><option value="compact">Local stamp VLM (beta, ~290 MB)</option><option value="ocr">Printed text (OCR)</option></select></label>
-    <small>Use the built-in model when available. Local stamp VLM downloads about 290 MB on first scan and can be slow on phones. Verify every date.</small>
+    <small id="reader-help">Checking on-device vision support…</small>
     <div id="ocr-settings" hidden><label style="display:flex;align-items:center;gap:10px;margin-top:12px"><input type="checkbox" id="second-reader" style="width:18px;height:18px;accent-color:var(--green)" checked>Double-check difficult labels</label>
     <small>Downloads an extra reader on first use. Turn off for offline scanning.</small></div>
     <label class="upload">${ico("camera",26)} Choose a photo<input id="file" type="file" accept="image/*"></label>
@@ -25,6 +25,7 @@ export function showScanner({modal,edit,createWorker,dialog,esc,button,ico}) {
       </div>
     </section>
     <p id="stamp-status" role="status"></p>
+    <button id="skip-model" type="button" class="link" hidden>Enter details while the model loads</button>
     <div id="reading" hidden>
       <div class="note" id="stamp-note"></div>
       <div id="stamp-choices"><strong>Dates found</strong><div id="stamp-choice" style="display:grid;gap:8px;margin-top:8px"></div></div>
@@ -44,9 +45,25 @@ export function showScanner({modal,edit,createWorker,dialog,esc,button,ico}) {
   const note=$("#stamp-note"),text=results.querySelector("pre"),names=$("#scan-names");
   const codeFile=$("#barcode-file"),deep=$("#deep-scan"),check=$("#second-reader");
   const mode=$("#reader-mode");
-  mode.onchange=()=>{deep.hidden=$("#ocr-settings").hidden=mode.value!=="ocr";};
+  let userSelected=false;
+  function describeMode(){
+    deep.hidden=$("#ocr-settings").hidden=mode.value!=="ocr";
+    $("#reader-help").textContent=mode.value==="compact"
+      ?"Choose a photo, then draw a box around the printed date. The first scan downloads about 290 MB. Use Wi-Fi. Enter the food name yourself."
+      :mode.value==="vision"?"Uses your browser’s installed model for product names and dates. Verify the suggestions.":"Read printed names and dates with the standard text scanner.";
+    if(page)paint();
+  }
+  mode.onchange=()=>{userSelected=true;describeMode();};
   let encoded,page,selection,start,busy=false,product={},initialName="",cancel,manualDate=false;
   const active=()=>dialog.open && input.isConnected;
+  visionAvailable().then(available=>{
+    if(!active() || busy || userSelected || page)return;
+    if(!available){
+      mode.value="compact";
+      mode.querySelector('[value="vision"]').disabled=true;
+    }
+    describeMode();
+  });
   const watcher=new MutationObserver(()=>{
     if(!active()) {watcher.disconnect();cancel?.();page=null;}
   });
@@ -67,6 +84,7 @@ export function showScanner({modal,edit,createWorker,dialog,esc,button,ico}) {
       ctx.strokeRect(x,y,w,h);
     }
     retry.textContent=selection?"Scan selection":"Rescan photo";
+    retry.hidden=mode.value==="compact" && !selection;
     clear.disabled=!selection || busy;
   }
   function point(e){
@@ -198,25 +216,39 @@ export function showScanner({modal,edit,createWorker,dialog,esc,button,ico}) {
           return;
         }
       }
+      if(mode.value==="vision" && !await visionAvailable()){
+        if(!active())return;
+        mode.value="compact";
+        describeMode();
+      }
       if(mode.value==="compact"){
         if(!selection){
           display(encoded||{product:{},lines:[],options:[],partial:[]});
-          status.textContent=note.textContent="Drag a box around just the date and its label. Tap Scan selection to load the local model (about 290 MB on first use).";
+          status.textContent=encoded?.options.length?encoded.message:"Drag over the printed date and its label to reveal Scan selection.";
+          if(!encoded?.options.length)note.textContent="First scan downloads about 290 MB. You can also enter the details below.";
           return;
         }
+        const skip=$("#skip-model");
+        skip.hidden=false;
         let timeout;
         try{
           const result=await Promise.race([
             readCompact(page,selection,announce,()=>active()&&!stopped),
-            new Promise((_,reject)=>{timeout=setTimeout(()=>reject(Error("timeout")),180000);})
+            new Promise((_,reject)=>{
+              timeout=setTimeout(()=>reject(Error("timeout")),300000);
+              skip.onclick=cancel=()=>reject(Error("manual"));
+            })
           ]);
           if(!active())return;
           display(result);
           status.textContent=result.options.length?"Two readings agree. Check the date and what it means before saving.":"No matching readings. Try a sharper close-up or enter the details.";
           if(!result.options.length && !encoded?.options.length)note.textContent=status.textContent;
-        }catch{
-          if(active())status.textContent="Local model unavailable or too slow. Choose another reader or enter the date manually.";
-        }finally{clearTimeout(timeout);}
+        }catch(error){
+          if(active()){
+            if(results.hidden)display(encoded||{product:{},lines:[],options:[],partial:[]});
+            status.textContent=error.message==="manual"?"Enter the printed details below. The model download may continue.":"Local model unavailable or too slow. Choose another reader or enter the date manually.";
+          }
+        }finally{clearTimeout(timeout);skip.hidden=true;skip.onclick=null;}
         return;
       }
       if(mode.value==="vision"){

@@ -49,10 +49,19 @@ export function interpretCrop(answer){
     options:result.options.filter(hit=>hit.type==="Unknown")};
 }
 
+function visionOptions(){
+  return {expectedInputs:[{type:"text",languages:["en"]},{type:"image"}],expectedOutputs:[{type:"text",languages:["en"]}]};
+}
+
+export async function visionAvailable(){
+  try{return await globalThis.LanguageModel?.availability(visionOptions())==="available";}
+  catch{return false;}
+}
+
 export async function visionRead(page,box,progress){
   const api=globalThis.LanguageModel;
-  const options={expectedInputs:[{type:"text",languages:["en"]},{type:"image"}],expectedOutputs:[{type:"text",languages:["en"]}]};
-  if(!api || await api.availability(options)!=="available")throw Error("Model unavailable");
+  const options=visionOptions();
+  if(!await visionAvailable())throw Error("Model unavailable");
   const {x,y,w,h}=box||{x:0,y:0,w:page.width,h:page.height};
   const image=await createImageBitmap(page,Math.floor(x),Math.floor(y),Math.ceil(w),Math.ceil(h));
   let session;

@@ -6,14 +6,16 @@ try{
  const p=await browser.newPage({viewport:{width:390,height:844}});
  p.setDefaultTimeout(15000);
  const downloads=[];
+ const slow=!!process.env.SLOW;
  await p.route('**/*',r=>{
    if(r.request().url()==='http://localhost/')return r.fulfill({path:'Sprout.html',contentType:'text/html'});
    downloads.push(r.request().url());
+   if(slow && r.request().url().includes("transformers"))return new Promise(done=>setTimeout(()=>done(r.abort().catch(()=>{})),3000));
    return r.abort();
  });
  await p.goto('http://localhost/');
  await p.locator('[data-act="scan"]').first().click();
- await p.selectOption('#reader-mode','compact');
+ await p.waitForFunction(()=>document.querySelector('#reader-mode').value==='compact');
  await p.setInputFiles('#file','sample-label.png');
  const ready=()=>p.waitForFunction(()=>!document.querySelector('#file').disabled);
  await ready();
@@ -27,9 +29,10 @@ try{
  await p.mouse.up();
  assert.equal(await p.textContent('#scan-stamp'),'Scan selection');
  await p.click('#scan-stamp');
+ await (slow?p.click("#skip-model"):Promise.resolve());
  await ready();
- assert.match(await p.textContent('#stamp-status'),/unavailable/);
+ assert.match(await p.textContent('#stamp-status'),slow?/download may continue/:/unavailable/);
  assert.equal(await p.inputValue('#stamp-date'),'2028-02-29');
  assert.equal(await p.isEnabled('[data-act="review"]'),true);
- console.log("Offline download failure preserves manual date and unlocks review");
+ console.log(slow?"Slow download bypass preserved edits":"Offline download failure preserves manual date and unlocks review");
 }finally{await browser.close()}
