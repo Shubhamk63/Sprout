@@ -47,3 +47,62 @@ dim.png 5863 [ ' 2029' ]
 tiny.png 5540 [ ' 2029' ]
 rotate.png 4338 [ ' 2/10/2020' ]
 ~~~
+
+## Stamp crop follow-up, 21 December 2026
+
+Two real local SmolVLM runs on each of 14 manually selected stamp crops plus a blank control. Same hardware, weights and runtime as above. These crops represent user assistance. The rotated fixture was corrected before inference. No new held-out packages or physical phones were tested. Product names were excluded from this date-only experiment.
+
+Run vision-crops.py with Pillow and DejaVu Sans from an isolated fixture folder containing the two downloaded JPGs mentioned above. Run the benchmark twice on crop-*.png and blank.png. The two PROMPT values are given below with raw output and milliseconds, excluding startup. Some runs overlapped on CPU.
+
+We replayed the model output as STAMP lines through interpretVision and verifiedDates. This measures the filter on local model output. Chrome's built-in model remains unavailable, so its actual session handling was tested with simulated responses only. On 12 expiry examples including obscured cases, three were correct, zero incorrect suggestions passed and nine were withheld. All three successes were the same milk label (original, dim, rotation corrected). On three controls (manufacture, foreign-language stamp without recognized label and blank), no expiry was suggested. The second prompt recovered additional digits on blurred and compressed milk labels but the first did not corroborate them. Both prompts omitted the expiry label on the ambiguous 08/07/2016 photo. Neither correctly transcribed the cheese stamp. Agreement does not guarantee accuracy. Do not enable SmolVLM by default.
+
+### Transcribe the visible text exactly. Do not add anything.
+
+~~~
+crop-blur.png 3754 [ ' The text is in the middle of the page.' ]
+crop-box.png 2936 [ ' 543123' ]
+crop-cheese.png 2854 [ ' The text is in the text box.' ]
+crop-compress.png 3433 [ ' The text is written in English.' ]
+crop-dim.png 3468 [ ' EXP 25/10/2029' ]
+crop-glare.png 3230 [ ' EXP 25/1,2029' ]
+crop-mfg.png 3518 [ ' Mfg: 22 NOV 2026' ]
+crop-milk.png 2885 [ ' EXP 25/10/2029' ]
+crop-occlusion.png 2796 [ ' EXP 2 / 2029' ]
+crop-pack.png 3515 [ ' 08/07/2016' ]
+crop-rotate.png 2998 [ ' EXP 25/10/2029' ]
+crop-shadow.png 5401 [ ' 2029' ]
+crop-skew.png 6844 [ ' The date is 25/10/2029.' ]
+crop-tiny.png 10207 [
+  ' The text is as follows:\n' +
+    '\n' +
+    '"The text is as follows:\n' +
+    '\n' +
+    '"The text is as follows:\n' +
+    '\n' +
+    '"The text is as follows:\n' +
+    '\n' +
+    '"The text is as'
+]
+blank.png 6784 [ ' The text is written in English.' ]
+
+~~~
+
+### Read this printed stamp. Copy the label and all digits exactly, or reply NONE.
+
+~~~
+crop-blur.png 10082 [ ' EXP 25/10/2029' ]
+crop-box.png 7402 [ ' 543123' ]
+crop-cheese.png 6482 [ ' 22.' ]
+crop-compress.png 3889 [ ' EXP 25/10/2029' ]
+crop-dim.png 3590 [ ' EXP 25/10/2029' ]
+crop-glare.png 3504 [ " EXP 25/1'2029" ]
+crop-mfg.png 3516 [ ' MFG: 22 NOV 2026' ]
+crop-milk.png 3996 [ ' EXP 25/10/2029' ]
+crop-occlusion.png 3083 [ ' EXP 2 / 2029' ]
+crop-pack.png 2914 [ ' 08/07/2016' ]
+crop-rotate.png 3627 [ ' EXP 25/10/2029' ]
+crop-shadow.png 3268 [ ' EXP 25/1029' ]
+crop-skew.png 3598 [ ' EXP 25/10/2029' ]
+crop-tiny.png 3030 [ ' 121029' ]
+blank.png 3018 [ ' 12345' ]
+~~~
