@@ -1,0 +1,26 @@
+name: Check Sprout label recognition
+on:
+  push:
+    paths:
+      - 'scanner.js'
+      - 'scanner.test.mjs'
+      - 'scanner-image.test.mjs'
+      - 'sample-label.png'
+      - '.github/workflows/scanner.yml'
+permissions:
+  contents: read
+jobs:
+  scanner:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scanner.test.mjs
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund pngjs@7.0.0
+      - run: node scanner-image.test.mjs
