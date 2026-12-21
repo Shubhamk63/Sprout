@@ -184,3 +184,30 @@ blank.png [ 4, [], null ]
 A clean Chromium 156 Linux session, viewport 390 × 844, loaded the actual pinned Transformers.js 3.8.1 library, tokenizer, SmolVLM-256M-Instruct q4 weights and WASM from jsDelivr and Hugging Face. Run ONLINE=1 node compact-browser.mjs stamp3.png to repeat on the prepared caramel popcorn crop. One sample took 171,021 ms including download and both readings. It returned 2026-05-12 with type Unknown and no selected date. This repeats a prior fixture, so it adds no new accuracy evidence. A real phone, other network conditions and the hosted signed-in flow were not measured.
 
 The scanner now defaults to the local stamp reader if the browser model is unavailable. It waits for explicit selection before downloading. The local reader timeout increased to five minutes. Run npm run build and then node vision-offline.test.mjs and SLOW=1 node vision-offline.test.mjs. Both passed. A blocked model download and a simulated delayed download with manual bypass preserved a typed date and left review available. The bypass stops waiting for the result. The browser can continue downloading. The three GS1 date formats passed again and a conflicting OCR stamp required review.
+
+## Negative controls and mixed packages, 21 December 2026
+
+Eight synthetic controls from vision-negatives.py were passed through the two crop prompts above using the same local Node SmolVLM q4 benchmark. Each prompt saw every control, with no extra examples. The paired results were replayed through interpretCrop and verifiedDates. No expiry was selected. Seven controls yielded no suggestions. A calendar date was correctly transcribed without its context and shown as Unknown. This is an unwanted suggestion on a nonfood image. The UI now requires an explicit type or clearing the date when a user selects an unclassified suggestion. The stamp reader does not propose product names. No name accuracy claim follows from this test.
+
+In Chromium 156 at 390 × 844, vision-safety.test.mjs exercised a generated image containing two real GS1 DataMatrix symbols encoding different GTINs, only one with an expiry. Both barcode-only and photo paths withheld the date. The same test simulated the calendar response using a browser API stub to verify the type prompt and successful manual confirmation. It does not prove detection of multiple products when a code is missing, unreadable or shared across two packages. The existing single-product, OCR conflict, offline and manual correction tests passed. No physical phone was tested.
+
+Raw local inference output, milliseconds per prompt excluding startup
+
+~~~
+negative-allergen.png 3594 [ ' The text is written in a clean, black font.' ]
+negative-batch.png 3483 [ ' LOT 20270705' ]
+negative-calendar.png 3695 [ ' 2028.01.22' ]
+negative-multiple.png 4683 [ ' MILK EXP 20 NOV 2028 BREAD EXP 30 NOV 2028' ]
+negative-packed.png 4020 [ ' MFG: 2027.08.15' ]
+negative-partial.png 4206 [ ' Best before 05/2027' ]
+negative-receipt.png 3886 [ ' PURCHASE Date 2026.11.22' ]
+negative-relative.png 3988 [ ' Use the text as follows:\n"Use within 7 days after opening"' ]
+negative-allergen.png 3793 [ ' The text is written in black ink on white paper.' ]
+negative-batch.png 3590 [ ' LOT 20270705' ]
+negative-calendar.png 3769 [ ' 2028.01.22' ]
+negative-multiple.png 7048 [ ' MILK EXP 20 NOV 2028 BREAD EXP 30 NOV 2028' ]
+negative-packed.png 4181 [ ' MFG: 2027.08.15' ]
+negative-partial.png 4249 [ ' BEST BEFORE 05/2027' ]
+negative-receipt.png 4107 [ ' PURCHASE Date 2026.11.22' ]
+negative-relative.png 4675 [ ' The text is in black.' ]
+~~~

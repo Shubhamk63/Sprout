@@ -54,7 +54,7 @@ export function showScanner({modal,edit,createWorker,dialog,esc,button,ico}) {
     if(page)paint();
   }
   mode.onchange=()=>{userSelected=true;describeMode();};
-  let encoded,page,selection,start,busy=false,product={},initialName="",cancel,manualDate=false;
+  let encoded,page,selection,start,busy=false,product={},initialName="",cancel,manualDate=false,unclassified=false;
   const active=()=>dialog.open && input.isConnected;
   visionAvailable().then(available=>{
     if(!active() || busy || userSelected || page)return;
@@ -136,7 +136,7 @@ export function showScanner({modal,edit,createWorker,dialog,esc,button,ico}) {
     function selectDate(hit) {
       fill(hit);
       if(!hit)note.textContent=guidance;
-      else if(hit.type==="Unknown")note.textContent=human(hit.exp)+" detected. Check what this date means and set the date type below.";
+      else if(hit.type==="Unknown")note.textContent=human(hit.exp)+" is unclassified. It could be a production or purchase date. Verify the type or clear it.";
       for(const [i,b] of [...choices.children].entries()){
         b.setAttribute("aria-pressed",String(options[i]===hit));
         b.style.background=options[i]===hit?"#e3f2e7":"white";
@@ -150,7 +150,7 @@ export function showScanner({modal,edit,createWorker,dialog,esc,button,ico}) {
       const evidence=document.createElement("small");
       evidence.textContent=hit.evidence;
       b.append(human(hit.exp)+" · "+(hit.type==="Unknown"?"Check type":hit.type),evidence);
-      b.onclick=()=>{manualDate=true;selectDate(hit);};
+      b.onclick=()=>{manualDate=true;unclassified=hit.type==="Unknown";selectDate(hit);};
       choices.append(b);
     });
     $("#stamp-choices").hidden=options.length===0;
@@ -164,8 +164,15 @@ export function showScanner({modal,edit,createWorker,dialog,esc,button,ico}) {
     text.textContent=lines.join("\n")||"No text detected.";
     results.hidden=false;
   }
-  review.onclick=()=>edit({name:name.value.trim(),kind:name.value.trim()===product.name?product.kind:undefined,
+  review.onclick=()=>{
+    if(unclassified && date.value && type.value==="Unknown"){
+      note.textContent="This date has no confirmed meaning. Check the package and choose a date type, or clear the date.";
+      type.focus();
+      return;
+    }
+    edit({name:name.value.trim(),kind:name.value.trim()===product.name?product.kind:undefined,
     exp:date.value,type:date.value?type.value:"Unknown"});
+  };
   function lock(on) {
     busy=on;
     for(const el of [mode,input,codeFile,retry,turn,review,date,type,...choices.children,name,deep,check])el.disabled=on;
@@ -200,7 +207,7 @@ export function showScanner({modal,edit,createWorker,dialog,esc,button,ico}) {
       if(file) {
         encoded=selection=start=page=null;
         tools.hidden=results.hidden=true;
-        name.value=initialName="";product={};manualDate=false;date.value="";type.value="Unknown";
+        name.value=initialName="";product={};unclassified=manualDate=false;date.value="";type.value="Unknown";
         page=await openPhoto(file);
         if(!active())return;
         tools.hidden=false;
@@ -209,12 +216,17 @@ export function showScanner({modal,edit,createWorker,dialog,esc,button,ico}) {
         try {encoded=await readPackageCode(page);}
         catch {encoded={product:{},lines:[],partial:[],options:[],message:"Barcode reader unavailable. Try the printed date."};}
         if(!active())return;
-        if(barcodeOnly){
+        if(barcodeOnly && !encoded?.multiple){
           display(encoded);
           status.textContent=encoded.message;
           if(!encoded.options.length)note.textContent="You can also enter the date below.";
           return;
         }
+      }
+      if(encoded?.multiple){
+        display(encoded);
+        status.textContent=note.textContent=encoded.message;
+        return;
       }
       if(mode.value==="vision" && !await visionAvailable()){
         if(!active())return;
