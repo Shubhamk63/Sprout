@@ -375,13 +375,29 @@ function dateBand(blocks,scale,page) {
   return w>10 && h>10 && h<page.height*.65 ? {x,y,w,h} : null;
 }
 
+export function mergeResults(first,extra) {
+  if(!extra)return first;
+  const dates=resolveDates([first,extra].map(s=>({entries:s.options,partial:s.partial})));
+  return {...first,...dates,lines:[...new Set([...extra.lines,...first.lines])],
+    product:extra.product.name?extra.product:first.product};
+}
+
 export function analyseReads(reads) {
   const passes=reads.map(data=>{
     const lines=data.text.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
     return {lines, dateOnly:data.dateOnly, ...inspectDates(lines), product:productFromLabel(lines), confidence:data.confidence||0};
   });
-  const product=passes.filter(p=>p.product.name && !p.dateOnly)
+  let product=passes.filter(p=>p.product.name && !p.dateOnly)
     .sort((a,b)=>b.confidence-a.confidence)[0]?.product || {name:""};
+  const titleLines=reads.flatMap(r=>r.titles||[]);
+  // Prefer a large, specific product heading over an ingredient in small print.
+  for(const t of titleLines) {
+    if(/\b(ingredients?|contains|nutrition|serving|storage|date|allergy|protein|sugar|salt|flavour|energy|calories|see|pack|use|best|store|keep|made|refrigerate|category)\b/i.test(t))continue;
+    const candidate=productFromLabel([t]);
+    if(candidate.name && !/^(milk|cream|oil|egg)$/i.test(candidate.name)) {
+      product=candidate;break;
+    }
+  }
   const lines=[...new Set(passes.flatMap(p=>p.lines))];
   return {product,lines,...resolveDates(passes)};
 }

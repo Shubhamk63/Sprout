@@ -3,6 +3,7 @@ on:
   push:
     paths:
       - 'scanner.js'
+      - 'neural-reader.js'
       - 'scanner.test.mjs'
       - 'scanner-image.test.mjs'
       - 'scanner-browser.test.mjs'

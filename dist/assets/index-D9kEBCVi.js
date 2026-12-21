@@ -41,7 +41,163 @@ lucide.createIcons({icons});\``);if(r===void 0)throw Error("`createIcons()` only
  ${q?`<p data-sync>`+F(cc)+`</p>`:L(`switch`,U?`Switch to personal kitchen`:`Switch to demo kitchen`,`arrow-right`,`link`)+(U?L(`reset`,`Reset demo data`,`history`,`link`):``)}
  ${q?L(`cloud`,J?`Manage account`:`Firebase account`,`settings-2`,`link`):``}`)}var sf=()=>window.isSecureContext&&`Notification`in window;function cf(){X(`Notifications`,`<p>Past dates and reminders in the next 3 days</p>${cl().map(e=>eu(e)).join(``)||H(`All caught up.`)}
  ${L(`preview`,`Preview reminder`,`bell`,`btn secondary`)}<div class="note">Browser reminders run while Sprout is open. Allow notifications in your browser and system settings.</div>
- ${sf()?L(`notify`,W.notify?`Disable reminders`:`Enable reminders`,`bell`):`Open Sprout in a browser with notification support.`}`)}async function lf(e,t){if(`serviceWorker`in navigator&&location.protocol!==`file:`)try{let n=q?`/firebase-messaging-sw.js`:`/reminder-sw.js`,r=await navigator.serviceWorker.register(n);r.active||await Promise.race([navigator.serviceWorker.ready,new Promise((e,t)=>setTimeout(()=>t(Error(`Worker activation timed out`)),8e3))]),await r.showNotification(e,{body:t,tag:`sprout-kitchen`});return}catch(e){console.warn(`Service worker notification failed`,e)}new Notification(e,{body:t})}var uf=!1;async function df(e=!1){if(uf||!sf()||Notification.permission!==`granted`||!W.notify||!e&&(!cl().length||W.last===j()))return;let t=W;uf=!0;try{let n=cl().length?cl().map(e=>e.name).join(`, `)+` · Review dates in your inventory.`:`Reminders enabled. No items due soon.`;if(await lf(`Sprout · `+t.house,n),W!==t||!W.notify)return;W.last=j(),el(),e&&Y(`Browser reminders on`)}catch{if(W!==t)return;W.notify=!1,el(),Y(`Browser alert failed. Open the bell for your in-app reminder.`)}finally{uf=!1}}function ep(){
+ ${sf()?L(`notify`,W.notify?`Disable reminders`:`Enable reminders`,`bell`):`Open Sprout in a browser with notification support.`}`)}async function lf(e,t){if(`serviceWorker`in navigator&&location.protocol!==`file:`)try{let n=q?`/firebase-messaging-sw.js`:`/reminder-sw.js`,r=await navigator.serviceWorker.register(n);r.active||await Promise.race([navigator.serviceWorker.ready,new Promise((e,t)=>setTimeout(()=>t(Error(`Worker activation timed out`)),8e3))]),await r.showNotification(e,{body:t,tag:`sprout-kitchen`});return}catch(e){console.warn(`Service worker notification failed`,e)}new Notification(e,{body:t})}var uf=!1;async function df(e=!1){if(uf||!sf()||Notification.permission!==`granted`||!W.notify||!e&&(!cl().length||W.last===j()))return;let t=W;uf=!0;try{let n=cl().length?cl().map(e=>e.name).join(`, `)+` · Review dates in your inventory.`:`Reminders enabled. No items due soon.`;if(await lf(`Sprout · `+t.house,n),W!==t||!W.notify)return;W.last=j(),el(),e&&Y(`Browser reminders on`)}catch{if(W!==t)return;W.notify=!1,el(),Y(`Browser alert failed. Open the bell for your in-app reminder.`)}finally{uf=!1}}const sproutDeepScan=(()=>{
+// PP-OCRv3 English. Load only for a second opinion. No photo or OCR text
+// is sent to a server. The browser fetches pinned runtime and model files.
+const runtimeURL="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/";
+const modelURL="https://raw.githubusercontent.com/Kazuhito00/PaddleOCRv3-ONNX-Sample/05666adf8a3274017552cb3cac552cb1e134fb66/ppocr_onnx/model/";
+const alphabet=["",...Array.from({length:79},(_,i)=>String.fromCharCode(48+i)),
+  ...Array.from({length:15},(_,i)=>String.fromCharCode(33+i))," "," "];
+let models;
+async function loadNetwork() {
+  const fetchModel=async(kind,size)=>{
+    const url=modelURL+kind+"_model/en_PP-OCRv3_"+kind+"_infer.onnx";
+    const res=await fetch(url,{cache:"force-cache",credentials:"omit",referrerPolicy:"no-referrer"});
+    if(!res.ok)throw Error("Model unavailable: "+res.status);
+    const data=await res.arrayBuffer();
+    if(data.byteLength!==size)throw Error("Incomplete model");
+    return new Uint8Array(data);
+  };
+  const [ort,det,rec]=await Promise.all([
+    import(/* @vite-ignore */ runtimeURL+"ort.wasm.min.mjs"),
+    fetchModel("det",2434618),fetchModel("rec",8971438)
+  ]);
+  ort.env.wasm.numThreads=1;
+  ort.env.wasm.wasmPaths=runtimeURL;
+  const create=bytes=>ort.InferenceSession.create(bytes,{executionProviders:["wasm"]});
+  const detect=await create(det);
+  try {return {ort,detect,recognise:await create(rec)};}
+  catch(error){await detect.release();throw error;}
+}
+
+function plane(w,h) {
+  const c=document.createElement("canvas");
+  c.width=w;c.height=h;
+  return c.getContext("2d",{willReadFrequently:true});
+}
+async function infer(ort,model,g,detecting) {
+  const w=g.canvas.width,h=g.canvas.height,n=w*h;
+  const pixels=g.getImageData(0,0,w,h).data;
+  const input=new Float32Array(3*n);
+  const mean=detecting?[.485,.456,.406]:[.5,.5,.5];
+  const sd=detecting?[.229,.224,.225]:[.5,.5,.5];
+  for(let c=0;c<3;c++){
+    const offset=n*c;
+    for(let i=0;i<n;i++)input[offset+i]=(pixels[4*i+2-c]/255-mean[c])/sd[c];
+  }
+  const tensor=new ort.Tensor("float32",input,[1,3,h,w]);
+  const values=await model.run({[model.inputNames[0]]:tensor});
+  return values[model.outputNames[0]];
+}
+
+// Find individual regions in the probability map. Fit their angles from
+// the foreground pixels and expand the shrunken text masks back to glyphs.
+function textBoxes(map,w,h) {
+  const queue=new Int32Array(w*h), seen=new Uint8Array(w*h), boxes=[];
+  for(let start=0;start<map.length;start++){
+    if(seen[start] || map[start]<.30)continue;
+    let count=1,score=0,sx=0,sy=0,sxx=0,syy=0,sxy=0;
+    queue[0]=start;seen[start]=1;
+    for(let i=0;i<count;i++){
+      const p=queue[i],x=p%w,y=Math.floor(p/w);
+      sx+=x;sy+=y;sxx+=x*x;syy+=y*y;sxy+=x*y;score+=map[p];
+      for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
+        if(x+dx<0 || x+dx>=w || y+dy<0 || y+dy>=h)continue;
+        const q=p+dy*w+dx;
+        if(!seen[q] && map[q]>=.30){seen[q]=1;queue[count++]=q;}
+      }
+    }
+    if(count<14 || score/count<.49)continue;
+    const mx=sx/count,my=sy/count;
+    let angle=.5*Math.atan2(2*(sxy/count-mx*my),sxx/count-mx*mx-syy/count+my*my);
+    if(Math.abs(angle)>.65 && count<180)angle=0;
+    const c=Math.cos(angle),s=Math.sin(angle);
+    let l=0,r=0,t=0,b=0;
+    for(let i=0;i<count;i++){
+      const x=queue[i]%w-mx,y=Math.floor(queue[i]/w)-my;
+      const u=c*x+s*y,v=-s*x+c*y;
+      l=Math.min(l,u);r=Math.max(r,u);t=Math.min(t,v);b=Math.max(b,v);
+    }
+    const a=r-l+1,d=b-t+1;
+    if(a<6 || d<2 || a*d>w*h*.92) continue;
+    const pad=.8*a*d/(a+d);
+    boxes.push({x:mx+c*(l+r)/2-s*(t+b)/2,y:my+s*(l+r)/2+c*(t+b)/2,
+      w:a+2*pad,h:d+2*pad,angle,score:score/count});
+  }
+  return boxes.sort((a,b)=>b.score*Math.sqrt(b.w*b.h)-a.score*Math.sqrt(a.w*a.h)).slice(0,42);
+}
+
+function decode({data,dims}){
+  const classes=dims.at(-1);
+  if(classes!==96 && classes!==97)throw Error("Unexpected English alphabet size "+classes);
+  let previous=-1,score=0,text="";
+  for(let i=0;i<data.length;i+=classes){
+    let best=0;
+    for(let k=1;k<classes;k++)if(data[i+k]>data[i+best])best=k;
+    if(best && best!==previous){
+      text+=alphabet[best];score+=data[i+best];
+    }
+    previous=best;
+  }
+  return {confidence:score/Math.max(1,text.length),text:text.trim()};
+}
+
+function joinRows(words) {
+  const rows=[];
+  for(const word of [...words].sort((a,b)=>a.y-b.y)){
+    const row=rows.find(r=>Math.abs(r.y-word.y)<.48*Math.min(r.h,word.h));
+    if(row)row.parts.push(word);
+    else rows.push({y:word.y,h:word.h,parts:[word]});
+  }
+  return rows.map(row=>row.parts.sort((a,b)=>a.x-b.x).map(o=>o.text).join(" "));
+}
+
+async function readNeural(photo,selection,progress,cancelled=()=>false) {
+  progress("Loading the second reader");
+  models??=loadNetwork().catch(error=>{models=null;throw error;});
+  const {ort,detect,recognise}=await models;
+  if(cancelled())return null;
+  const box=selection||{x:0,y:0,w:photo.width,h:photo.height};
+  const scale=Math.min(2,960/Math.max(box.w,box.h));
+  const w=Math.max(32,Math.round(scale*box.w/32)*32);
+  const h=Math.max(32,Math.round(scale*box.h/32)*32);
+  const g=plane(w,h);
+  g.drawImage(photo,box.x,box.y,box.w,box.h,0,0,w,h);
+  progress("Finding lines of print");
+  const heat=await infer(ort,detect,g,true);
+  const regions=textBoxes(heat.data,w,h);
+  if(box.w>box.h*2.2 && (selection || !regions.length))
+    regions.push({x:w/2,y:h/2,w,h,angle:0});
+  const words=[];
+  for(const [idx,region] of regions.entries()){
+    if(cancelled())return null;
+    if(idx%4===0){
+      progress("Reading line "+(idx+1)+" of "+regions.length);
+      await new Promise(resolve=>setTimeout(resolve,0));
+    }
+    const width=Math.min(960,Math.max(32,Math.round(48*region.w/region.h)));
+    const ctx=plane(Math.max(320,width),48);
+    ctx.fillStyle="rgb(127,127,127)";ctx.fillRect(0,0,ctx.canvas.width,48);
+    ctx.save();
+    ctx.beginPath();ctx.rect(0,0,width,48);ctx.clip();
+    ctx.translate(width/2,24);
+    ctx.scale(width/region.w,48/region.h);
+    ctx.rotate(-region.angle);
+    ctx.translate(-region.x,-region.y);
+    ctx.drawImage(photo,box.x,box.y,box.w,box.h,0,0,w,h);
+    ctx.restore();
+    const result=decode(await infer(ort,recognise,ctx,false));
+    if(result.text && result.confidence>=.55)words.push({...region,...result});
+  }
+  const lines=joinRows(words);
+  const titles=words.filter(word=>word.confidence>.82 && word.text.length>2)
+    .sort((a,b)=>b.h-a.h).map(word=>word.text);
+  return {text:lines.join("\n"),titles,confidence:Math.round(100*words.reduce((s,r)=>s+r.confidence,0)/Math.max(words.length,1))};
+}
+
+return readNeural;})();
+function ep(){
+const readNeural=sproutDeepScan;
 const dairy = [
   "sharp cheddar cheese",
   "cheddar cheese",
@@ -419,13 +575,29 @@ function dateBand(blocks,scale,page) {
   return w>10 && h>10 && h<page.height*.65 ? {x,y,w,h} : null;
 }
 
+function mergeResults(first,extra) {
+  if(!extra)return first;
+  const dates=resolveDates([first,extra].map(s=>({entries:s.options,partial:s.partial})));
+  return {...first,...dates,lines:[...new Set([...extra.lines,...first.lines])],
+    product:extra.product.name?extra.product:first.product};
+}
+
 function analyseReads(reads) {
   const passes=reads.map(data=>{
     const lines=data.text.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
     return {lines, dateOnly:data.dateOnly, ...inspectDates(lines), product:productFromLabel(lines), confidence:data.confidence||0};
   });
-  const product=passes.filter(p=>p.product.name && !p.dateOnly)
+  let product=passes.filter(p=>p.product.name && !p.dateOnly)
     .sort((a,b)=>b.confidence-a.confidence)[0]?.product || {name:""};
+  const titleLines=reads.flatMap(r=>r.titles||[]);
+  // Prefer a large, specific product heading over an ingredient in small print.
+  for(const t of titleLines) {
+    if(/\b(ingredients?|contains|nutrition|serving|storage|date|allergy|protein|sugar|salt|flavour|energy|calories|see|pack|use|best|store|keep|made|refrigerate|category)\b/i.test(t))continue;
+    const candidate=productFromLabel([t]);
+    if(candidate.name && !/^(milk|cream|oil|egg)$/i.test(candidate.name)) {
+      product=candidate;break;
+    }
+  }
   const lines=[...new Set(passes.flatMap(p=>p.lines))];
   return {product,lines,...resolveDates(passes)};
 }
@@ -525,7 +697,9 @@ async function readLabel(worker,page,rect,progress=()=>{},onPartial=()=>{}) {
 
 function showScanner({modal,edit,createWorker,dialog,esc,button,ico}) {
   modal("Scan a label",`<section class="label-reader">
-    <p>Include the printed date and the words beside it. Photos are read on this device.</p>
+    <p>Include the date and its label. Photos stay on your device.</p>
+    <label style="display:flex;align-items:center;gap:10px;margin-top:12px"><input type="checkbox" id="second-reader" style="width:18px;height:18px;accent-color:var(--green)" checked>Double-check difficult labels</label>
+    <small>Downloads an extra reader on first use. Turn off for offline scanning.</small>
     <label class="upload">${ico("camera",26)} Choose a photo<input id="file" type="file" accept="image/*"></label>
     <section id="stamp-tools" hidden>
       <div class="stamp-frame"><canvas id="stamp-preview" aria-label="Drag a box around the printed date and its label"></canvas></div>
@@ -534,6 +708,7 @@ function showScanner({modal,edit,createWorker,dialog,esc,button,ico}) {
         <button type="button" class="link" id="turn-stamp">Rotate 90°</button>
         <button type="button" class="link" id="clear-stamp">Clear box</button>
         <button type="button" class="btn secondary" id="scan-stamp">Rescan photo</button>
+        <button type="button" class="btn secondary" id="deep-scan">Deep scan</button>
       </div>
     </section>
     <p id="stamp-status" role="status"></p>
@@ -554,6 +729,7 @@ function showScanner({modal,edit,createWorker,dialog,esc,button,ico}) {
   const results=$("#reading"),name=$("#scan-name"),date=$("#stamp-date"),type=$("#stamp-type"),choices=$("#stamp-choice");
   const retry=$("#scan-stamp"),turn=$("#turn-stamp"),clear=$("#clear-stamp"),review=$('[data-act="review"]');
   const note=$("#stamp-note"),text=results.querySelector("pre"),names=$("#scan-names");
+  const deep=$("#deep-scan"),check=$("#second-reader");
   let page,selection,start,busy=false,product={},initialName="",cancel;
   const active=()=>dialog.open && input.isConnected;
   const watcher=new MutationObserver(()=>{
@@ -639,16 +815,34 @@ function showScanner({modal,edit,createWorker,dialog,esc,button,ico}) {
     exp:date.value,type:date.value?type.value:"Unknown"});
   function lock(on) {
     busy=on;
-    for(const el of [input,retry,turn,review,date,type,choices,name])el.disabled=on;
+    for(const el of [input,retry,turn,review,date,type,choices,name,deep,check])el.disabled=on;
     clear.disabled=on||!selection;
     preview.style.touchAction=on?"auto":"none";
     results.setAttribute("aria-busy",String(on));
   }
-  async function run(file) {
+  async function run(file,neuralOnly=false) {
     if(busy)return;
     lock(true);
     let timer,worker,partialResult,phase="Opening the image",failure,rejectScan,stage="image";
     status.textContent=phase+"…";
+    let stopped=false,readerMessage="";
+    const announce=msg=>{if(!stopped && active())status.textContent=msg+"…";};
+    async function secondPass() {
+      let limit;
+      try {
+        const extra=await Promise.race([
+          readNeural(page,selection,announce,()=>stopped||!active()),
+          new Promise((_,reject)=>{limit=setTimeout(()=>reject(Error("Second reader timed out")),neuralOnly?48000:24000);})
+        ]);
+        if(!extra)return null;
+        readerMessage=extra.text?"Deep scan complete. Check the printed digits.":"Deep scan found no clear lines. Try a closer photo.";
+        return analyseReads([extra]);
+      } catch(error){
+        console.warn("Secondary OCR unavailable",error.message);
+        readerMessage="Deep scan unavailable. Check your connection or use the regular scanner.";
+        return null;
+      } finally {clearTimeout(limit);}
+    }
     try {
       if(file) {
         selection=start=page=null;
@@ -658,6 +852,14 @@ function showScanner({modal,edit,createWorker,dialog,esc,button,ico}) {
         if(!active())return;
         tools.hidden=false;
         paint();
+      }
+      if(neuralOnly) {
+        const result=await secondPass();
+        if(!active())return;
+        if(result && (result.options.length || results.hidden || !date.value))display(result);
+        else if(result)text.textContent=result.lines.join("\n");
+        status.textContent=readerMessage;
+        return;
       }
       stage="engine";
       phase="Preparing the scanner";
@@ -679,17 +881,35 @@ function showScanner({modal,edit,createWorker,dialog,esc,button,ico}) {
         pending.then(late=>late.terminate()).catch(()=>{});throw err;
       });
       stage="ocr";
-      const result=await Promise.race([readLabel(worker,page,selection,s=>{phase=s;status.textContent=s+"…";},r=>{partialResult=r;}),failure]);
+      let result=await Promise.race([readLabel(worker,page,selection,s=>{phase=s;status.textContent=s+"…";},r=>{partialResult=r;}),failure]);
       if(!active())return;
+      clearTimeout(timer);
+      if(check.checked && (!result.choice || !result.product.name || result.dark || result.lowContrast)){
+        await worker.terminate();worker=null;
+        const extra=await secondPass();
+        if(!active())return;
+        result=mergeResults(result,extra);
+      }
       if(!file && !result.options.length && date.value) {
         status.textContent="No clearer date found. Your previous date is still shown for review.";
         text.textContent=result.lines.join("\n")||"No text detected.";
       } else {
         display(result);
-        status.textContent=result.dark || result.lowContrast ? "Lighting adjusted. Check each digit against the photo." : "";
+        status.textContent=readerMessage || (result.dark || result.lowContrast ? "Lighting adjusted. Check each digit against the photo." : "");
       }
     } catch(err) {
       if(!active())return;
+      if(page && !neuralOnly && check.checked && stage!=="image") {
+        clearTimeout(timer);
+        await worker?.terminate();worker=null;
+        const rescued=await secondPass();
+        if(!active())return;
+        if(rescued?.lines.length) {
+          display(partialResult?mergeResults(partialResult,rescued):rescued);
+          status.textContent=readerMessage;
+          return;
+        }
+      }
       status.textContent=stage==="image"?"This image could not be opened. Choose a JPG, PNG or WebP.":
         err.message==="timeout"?"Scanning timed out. Select just the date and try again.":
         stage==="engine"?"The text reader could not load. Reload Sprout or enter the date manually.":
@@ -697,7 +917,7 @@ function showScanner({modal,edit,createWorker,dialog,esc,button,ico}) {
       if(partialResult?.lines.length && (results.hidden || partialResult.options.length))display(partialResult);
       else if(results.hidden && page)display({product:{},lines:[],options:[],partial:[]});
     } finally {
-      cancel=null;
+      stopped=true;cancel=null;
       clearTimeout(timer);
       lock(false);
       await worker?.terminate();
@@ -705,7 +925,9 @@ function showScanner({modal,edit,createWorker,dialog,esc,button,ico}) {
   }
   input.onchange=()=>{const file=input.files[0];input.value="";if(file)run(file);};
   retry.onclick=()=>run();
+  deep.onclick=()=>run(null,true);
 }
+
 showScanner({modal:X,edit:sd,createWorker:rn.createWorker,dialog:P,esc:F,button:L,ico:I});
 }
 P.onclose=()=>{P.open||(document.body.append(N(`#toast`)),P.replaceChildren())},document.addEventListener(`input`,e=>{if(e.target.closest(`#edit`)&&ld(),e.target.closest(`#shop`)){let e=cd(N(`#shop`));N(`#hint`).innerHTML=e.name.trim()&&e.qty?`<div class="note">`+nf(e).tip+`</div>`:``}(e.target.id===`q`||e.target.id===`filter`)&&(rc=N(`#q`).value,G=N(`#filter`).value,N(`#results`).innerHTML=uu(),as())}),document.addEventListener(`submit`,e=>{if(e.preventDefault(),q&&!J)return;let t=e.target,n=cd(t),r=W.items.find(e=>e.id===t.dataset.id);if(t.id===`settings`&&(Object.assign(W,n),Z(`Settings saved`)),t.id===`edit`){let e={...n,name:n.name.trim(),qty:+n.qty,price:+n.price,id:r?.id||so()};r?Object.assign(r,e):W.items.push(e),W.list=W.list.filter(e=>e.id!==t.dataset.purchase),rc=``,G=`All items`,Z(`Inventory updated`)}if(t.id===`resolve`){let e=+n.qty,i=r.price*e/r.qty;W.log.unshift({...r,qty:e,price:i,id:so(),waste:t.dataset.waste===`1`,when:j()}),r.qty=z(r.qty-e),r.price-=i,r.qty||(W.items=W.items.filter(e=>e!==r)),Z(`Activity recorded`)}if(t.id===`shop`){let e=W.list.find(e=>tf(e.name)===tf(n.name)&&n.unit===e.unit);e?e.qty=+n.qty:W.list.push({...n,name:n.name.trim(),qty:+n.qty,id:so()}),Z(e?`Target updated`:`Added to list`)}}),document.addEventListener(`click`,async e=>{let t=e.target.closest(`[data-act]`);if(!t)return;let[n,r]=t.dataset.act.split(`:`),i=W.items.find(e=>e.id===r);if(!q||J||[`cloud`,`close`].includes(n))switch(n){case`go`:il(+r);break;case`close`:P.close();break;case`cloud`:{let{openCloud:e}=await is(async()=>{let{openCloud:e}=await import(`./cloud-ui-C6osqXps.js`);return{openCloud:e}},[]);await e({modal:X,escape:F,resolve:e=>oc?.resolve(e),statusText:()=>cc});break}case`settings`:of();break;case`switch`:U=!U,localStorage.mode=U?`demo`:`personal`,dc(),il(0),df();break;case`reset`:X(`Reset demo kitchen?`,`<p>Replace changes in the demo with fresh sample data? Your personal kitchen will stay as it is.</p>${L(`confirmreset`,`Reset demo`)}`);break;case`confirmreset`:U&&(W=co(!0),Z(`Demo restored`));break;case`add`:sd();break;case`scan`:ep();break;case`item`:dd(i);break;case`edit`:sd(i);break;case`resolve`:case`discard`:ef(i,n===`discard`);break;case`remove`:X(`Delete record?`,`<p>Remove ${F(i.name)} without recording consumption or waste?</p>${L(`delete:`+r,`Delete item`,`trash-2`)}`);break;case`delete`:W.items=W.items.filter(e=>e!==i),Z(`Item removed`);break;case`soon`:il(1),G=`Use soon`,Q();break;case`tab`:K=r,Q();break;case`next`:case`prev`:nc=(nc+(n===`next`?1:ao.length-1))%ao.length,Q();break;case`cook`:td(+r);break;case`save`:W.saved=W.saved.includes(+r)?W.saved.filter(e=>e!==+r):[...W.saved,+r],el(),Q(),P.open&&td(+r),Y(W.saved.includes(+r)?`Recipe bookmarked`:`Bookmark removed`);break;case`drop`:W.list=W.list.filter(e=>e.id!==r),Z(`Removed from list`);break;case`buy`:{let e=W.list.find(e=>e.id===r);sd({...e,qty:nf(e).remain},r);break}case`alerts`:cf();break;case`preview`:{let e=cl(),t=e.length?e.slice(0,3).map(e=>e.name+` · `+(M(e)<0?`Review date`:M(e)===0?`Due today`:M(e)===1?`Due tomorrow`:`Due in `+M(e)+` days`)).join(`

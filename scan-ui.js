@@ -1,8 +1,11 @@
-import { openPhoto, rotatePhoto, readLabel } from "./scanner.js";
+import { readNeural } from "./neural-reader.js";
+import { openPhoto, rotatePhoto, readLabel, analyseReads, mergeResults } from "./scanner.js";
 
 export function showScanner({modal,edit,createWorker,dialog,esc,button,ico}) {
   modal("Scan a label",`<section class="label-reader">
-    <p>Include the printed date and the words beside it. Photos are read on this device.</p>
+    <p>Include the date and its label. Photos stay on your device.</p>
+    <label style="display:flex;align-items:center;gap:10px;margin-top:12px"><input type="checkbox" id="second-reader" style="width:18px;height:18px;accent-color:var(--green)" checked>Double-check difficult labels</label>
+    <small>Downloads an extra reader on first use. Turn off for offline scanning.</small>
     <label class="upload">${ico("camera",26)} Choose a photo<input id="file" type="file" accept="image/*"></label>
     <section id="stamp-tools" hidden>
       <div class="stamp-frame"><canvas id="stamp-preview" aria-label="Drag a box around the printed date and its label"></canvas></div>
@@ -11,6 +14,7 @@ export function showScanner({modal,edit,createWorker,dialog,esc,button,ico}) {
         <button type="button" class="link" id="turn-stamp">Rotate 90°</button>
         <button type="button" class="link" id="clear-stamp">Clear box</button>
         <button type="button" class="btn secondary" id="scan-stamp">Rescan photo</button>
+        <button type="button" class="btn secondary" id="deep-scan">Deep scan</button>
       </div>
     </section>
     <p id="stamp-status" role="status"></p>
@@ -31,6 +35,7 @@ export function showScanner({modal,edit,createWorker,dialog,esc,button,ico}) {
   const results=$("#reading"),name=$("#scan-name"),date=$("#stamp-date"),type=$("#stamp-type"),choices=$("#stamp-choice");
   const retry=$("#scan-stamp"),turn=$("#turn-stamp"),clear=$("#clear-stamp"),review=$('[data-act="review"]');
   const note=$("#stamp-note"),text=results.querySelector("pre"),names=$("#scan-names");
+  const deep=$("#deep-scan"),check=$("#second-reader");
   let page,selection,start,busy=false,product={},initialName="",cancel;
   const active=()=>dialog.open && input.isConnected;
   const watcher=new MutationObserver(()=>{
@@ -116,16 +121,34 @@ export function showScanner({modal,edit,createWorker,dialog,esc,button,ico}) {
     exp:date.value,type:date.value?type.value:"Unknown"});
   function lock(on) {
     busy=on;
-    for(const el of [input,retry,turn,review,date,type,choices,name])el.disabled=on;
+    for(const el of [input,retry,turn,review,date,type,choices,name,deep,check])el.disabled=on;
     clear.disabled=on||!selection;
     preview.style.touchAction=on?"auto":"none";
     results.setAttribute("aria-busy",String(on));
   }
-  async function run(file) {
+  async function run(file,neuralOnly=false) {
     if(busy)return;
     lock(true);
     let timer,worker,partialResult,phase="Opening the image",failure,rejectScan,stage="image";
     status.textContent=phase+"…";
+    let stopped=false,readerMessage="";
+    const announce=msg=>{if(!stopped && active())status.textContent=msg+"…";};
+    async function secondPass() {
+      let limit;
+      try {
+        const extra=await Promise.race([
+          readNeural(page,selection,announce,()=>stopped||!active()),
+          new Promise((_,reject)=>{limit=setTimeout(()=>reject(Error("Second reader timed out")),neuralOnly?48000:24000);})
+        ]);
+        if(!extra)return null;
+        readerMessage=extra.text?"Deep scan complete. Check the printed digits.":"Deep scan found no clear lines. Try a closer photo.";
+        return analyseReads([extra]);
+      } catch(error){
+        console.warn("Secondary OCR unavailable",error.message);
+        readerMessage="Deep scan unavailable. Check your connection or use the regular scanner.";
+        return null;
+      } finally {clearTimeout(limit);}
+    }
     try {
       if(file) {
         selection=start=page=null;
@@ -135,6 +158,14 @@ export function showScanner({modal,edit,createWorker,dialog,esc,button,ico}) {
         if(!active())return;
         tools.hidden=false;
         paint();
+      }
+      if(neuralOnly) {
+        const result=await secondPass();
+        if(!active())return;
+        if(result && (result.options.length || results.hidden || !date.value))display(result);
+        else if(result)text.textContent=result.lines.join("\n");
+        status.textContent=readerMessage;
+        return;
       }
       stage="engine";
       phase="Preparing the scanner";
@@ -156,17 +187,35 @@ export function showScanner({modal,edit,createWorker,dialog,esc,button,ico}) {
         pending.then(late=>late.terminate()).catch(()=>{});throw err;
       });
       stage="ocr";
-      const result=await Promise.race([readLabel(worker,page,selection,s=>{phase=s;status.textContent=s+"…";},r=>{partialResult=r;}),failure]);
+      let result=await Promise.race([readLabel(worker,page,selection,s=>{phase=s;status.textContent=s+"…";},r=>{partialResult=r;}),failure]);
       if(!active())return;
+      clearTimeout(timer);
+      if(check.checked && (!result.choice || !result.product.name || result.dark || result.lowContrast)){
+        await worker.terminate();worker=null;
+        const extra=await secondPass();
+        if(!active())return;
+        result=mergeResults(result,extra);
+      }
       if(!file && !result.options.length && date.value) {
         status.textContent="No clearer date found. Your previous date is still shown for review.";
         text.textContent=result.lines.join("\n")||"No text detected.";
       } else {
         display(result);
-        status.textContent=result.dark || result.lowContrast ? "Lighting adjusted. Check each digit against the photo." : "";
+        status.textContent=readerMessage || (result.dark || result.lowContrast ? "Lighting adjusted. Check each digit against the photo." : "");
       }
     } catch(err) {
       if(!active())return;
+      if(page && !neuralOnly && check.checked && stage!=="image") {
+        clearTimeout(timer);
+        await worker?.terminate();worker=null;
+        const rescued=await secondPass();
+        if(!active())return;
+        if(rescued?.lines.length) {
+          display(partialResult?mergeResults(partialResult,rescued):rescued);
+          status.textContent=readerMessage;
+          return;
+        }
+      }
       status.textContent=stage==="image"?"This image could not be opened. Choose a JPG, PNG or WebP.":
         err.message==="timeout"?"Scanning timed out. Select just the date and try again.":
         stage==="engine"?"The text reader could not load. Reload Sprout or enter the date manually.":
@@ -174,7 +223,7 @@ export function showScanner({modal,edit,createWorker,dialog,esc,button,ico}) {
       if(partialResult?.lines.length && (results.hidden || partialResult.options.length))display(partialResult);
       else if(results.hidden && page)display({product:{},lines:[],options:[],partial:[]});
     } finally {
-      cancel=null;
+      stopped=true;cancel=null;
       clearTimeout(timer);
       lock(false);
       await worker?.terminate();
@@ -182,4 +231,5 @@ export function showScanner({modal,edit,createWorker,dialog,esc,button,ico}) {
   }
   input.onchange=()=>{const file=input.files[0];input.value="";if(file)run(file);};
   retry.onclick=()=>run();
+  deep.onclick=()=>run(null,true);
 }
