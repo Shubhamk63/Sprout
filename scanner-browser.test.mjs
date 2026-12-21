@@ -27,13 +27,11 @@ try {
  if(url===link) {
     const bytes=await response.body();
     console.log("Navigation bytes", bytes.length, bytes.equals(file), await p.title(),bytes.toString("utf8",0,260));
-    if(!await p.locator('[data-act="scan"]').count()) {
-      console.log("Preview notice",(await p.innerText("body")).slice(0,450));
-      const cdn=link.replace("raw.githack.com","rawcdn.githack.com");
-      const other=await p.goto(cdn,{waitUntil:"domcontentloaded"});
-      console.log("CDN bytes",other.status(),(await other.body()).length,await p.title(),(await p.innerText("body")).slice(0,260));
-      if(!await p.locator('[data-act="scan"]').count())await p.goto(local);
+    if((await p.title()).includes("External Content Notice")){
+      await p.getByText("Open the page",{exact:true}).first().click({timeout:10000});
+      await p.locator('[data-act="scan"]').first().waitFor({timeout:23000});
     }
+    console.log("Demo opened",await p.title(),p.url().split("?")[0]);
  }
  await p.locator('[data-act="scan"]').first().click({timeout:12000});
  const label=readFileSync("sample-label.png");
@@ -79,6 +77,13 @@ try {
      await p.click("#scan-stamp");
      await p.waitForFunction(()=>!document.querySelector("#file").disabled);
      console.log("Crop result",await p.textContent("#stamp-choice"),(await p.textContent("#reading pre")).slice(0,160));
+   }
+ }
+ if(process.env.GITHUB_SHA) {
+   const second=await fetch("https://raw.githubusercontent.com/khaejun/expiry-date-ocr/4bbea9d95d0b1bed0e7a2e952afab8342f6a38fa/data/sample_test/000001.jpg",{signal:AbortSignal.timeout(9000)}).catch(()=>null);
+   if(second?.ok){
+     await submit(Buffer.from(await second.arrayBuffer()));
+     console.log("Box stamp",await p.textContent("#stamp-choice"));
    }
  }
  assert.deepEqual(dates,Array(4).fill("2029-10-25"));

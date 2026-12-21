@@ -451,23 +451,28 @@ async function recoverDigits(worker,page,box,blocks,scale,reads) {
       if(w>2*h && h>=6)fields.push({x,y,w,h});
     }
   }
-  const recognise=async (r,mode)=>{
+  const recognise=async (r,mode,aspect=1)=>{
     // Smaller than a full label pass to keep dot-matrix strokes connected.
     const factor=Math.min(2,1450/Math.max(r.w,r.h),mode===6?2:72/r.h);
-    const cut=canvasOf(r.w*factor+28,r.h*factor+28);
+    const cut=canvasOf(r.w*factor*aspect+28,r.h*factor+28);
     const g=cut.getContext("2d");
     g.fillStyle="white";g.fillRect(0,0,cut.width,cut.height);
     g.drawImage(page,r.x,r.y,r.w,r.h,14,14,cut.width-28,cut.height-28);
     await worker.setParameters({tessedit_pageseg_mode:String(mode),tessedit_char_whitelist:"0123456789./- "});
     const {data}=await worker.recognize(cut);
-    const text=data.text.split("\n").filter(s=>/\d[ ./-]+\d/.test(s)).join("\n");
+    const text=data.text.split("\n").map(line=>line.replace(/(\d) +(?=\d)/g,"$1"))
+      .filter(s=>/\d[./-]+\d/.test(s)).join("\n");
     if(text) reads.push({text,confidence:data.confidence,dateOnly:true,numericOnly:true});
   };
   for(const field of fields.slice(0,3)) {
     await recognise(field,7);
     if(!analyseReads(reads).options.length)await recognise(field,13);
+    if(!analyseReads(reads).options.length)await recognise(field,7,.6);
   }
-  if(!fields.length || !analyseReads(reads).options.length)await recognise(box,6);
+  if(!fields.length || !analyseReads(reads).options.length) {
+    await recognise(box,6);
+    if(!analyseReads(reads).options.length)await recognise(box,box.w/box.h>4?7:6,.62);
+  }
 }
 
 async function readLabel(worker,page,rect,progress=()=>{},onPartial=()=>{}) {
