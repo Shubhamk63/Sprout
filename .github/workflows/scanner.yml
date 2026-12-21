@@ -30,3 +30,4 @@ jobs:
           CHROME: /usr/bin/google-chrome
       - run: npm install --no-save --ignore-scripts --no-audit --no-fund pngjs@7.0.0
       - run: node scanner-image.test.mjs
+      - run: npm run build

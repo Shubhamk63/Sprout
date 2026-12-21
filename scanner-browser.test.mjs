@@ -56,11 +56,11 @@ try {
  const dates=[];
  for(const [kind,image] of testImages){
    await upload(Buffer.from(image,"base64"));
-   dates.push((await report("RESULT "+kind))[0]);
+   const [expiry,tag,title]=await report("RESULT "+kind);
+   assert.equal(title,"Fresh milk",kind);
+   assert.equal(tag,"Use-by",kind);
+   dates.push(expiry);
    if(kind==="original"){
-     await p.fill("#stamp-date","");
-     await p.setInputFiles("#file",{name:"test.jpg",mimeType:"image/jpeg",buffer:Buffer.from(image,"base64")});
-     await wait();
      await p.evaluate(()=>{document.querySelector("#stamp-date").value="";});
      await p.click("#deep-scan");
      assert.equal((await report("DEEP original"))[0],"2029-10-25");
@@ -84,13 +84,34 @@ try {
    g.fillText("INGREDIENTS: Milk, Salt, Enzymes.",270,705);
    return c.toDataURL("image/jpeg",.82).split(",")[1];
  });
- await upload(Buffer.from(pack,"base64"));await report("PHOTO cheese");
- await p.click("#deep-scan");await report("DEEP cheese");
+ await upload(Buffer.from(pack,"base64"));assert.deepEqual((await report("PHOTO cheese")).slice(0,3),["2026-12-22","Use-by","Sharp cheddar cheese"]);
+ await p.click("#deep-scan");assert.deepEqual((await report("DEEP cheese")).slice(0,3),["2026-12-22","Use-by","Sharp cheddar cheese"]);
+ const editable = p.locator("#stamp-date");
+ await editable.fill("2029-11-12");
+ await p.selectOption("#stamp-type",{label:"Best-before"});
+ await p.click("#deep-scan");
+ await wait();
+ assert.equal(await editable.inputValue(),"2029-11-12","Do not overwrite a manual date");
+ assert.equal(await p.inputValue("#stamp-type"),"Best-before");
+ const blank=await p.evaluate(()=>{
+    const c=document.createElement("canvas");c.width=500;c.height=260;
+    const g=c.getContext("2d");g.fillStyle="#bbb";g.fillRect(0,0,c.width,c.height);
+    return c.toDataURL("image/jpeg").split(",")[1];
+ });
+ await upload(Buffer.from(blank,"base64"));
+ assert.equal(await editable.inputValue(),"","Unreadable image must not inherit dates");
+ assert.equal(await p.inputValue("#scan-name"),"","Unreadable image must not inherit names");
+ console.log("Case: previous corrections preserved and blank image cleared");
+
  // Read only a public dated example, pinned to its original repository.
  if(process.env.GITHUB_SHA){
    const photo=await fetch("https://raw.githubusercontent.com/AasthaSingh03/ExpiryDate-prediction/636124a0172b543e8d6c343eca02a45a1d79580a/static/uploads/upload_20250316_0521_Screenshot_2025-03-16_052130.jpg",{signal:AbortSignal.timeout(10000)}).catch(()=>null);
    if(photo?.ok){
-     await upload(Buffer.from(await photo.arrayBuffer()));await report("PHOTO package");
+     await upload(Buffer.from(await photo.arrayBuffer()));const [date,,,status,options]=await report("PHOTO package");
+     assert.equal(date,"");
+     assert.match(options,/8 Jul 2016 · Use-by/);
+     assert.match(options,/7 Aug 2016 · Use-by/);
+     assert.ok(!options.includes("2013"));
      console.log("Date alternatives",await p.textContent("#stamp-choice"));
      const b=await p.locator("#stamp-preview").boundingBox();
      await p.mouse.move(b.x+.37*b.width,b.y+.80*b.height);
@@ -105,9 +126,18 @@ try {
  if(process.env.GITHUB_SHA) {
    const second=await fetch("https://raw.githubusercontent.com/khaejun/expiry-date-ocr/4bbea9d95d0b1bed0e7a2e952afab8342f6a38fa/data/sample_test/000001.jpg",{signal:AbortSignal.timeout(9000)}).catch(()=>null);
    if(second?.ok){
-     await upload(Buffer.from(await second.arrayBuffer()));await report("PHOTO box");
+     await upload(Buffer.from(await second.arrayBuffer()));const [date,,name,,options]=await report("PHOTO box");
+     assert.equal(name,"");
+     assert.equal(date,"");
+     assert.match(options,/26 Jun 2027/);
      console.log("Box stamp",await p.textContent("#stamp-choice"));
    }
  }
- assert.deepEqual(dates.slice(0,4),Array(4).fill("2029-10-25"));
+ assert.deepEqual(dates,Array(testImages.length).fill("2029-10-25"));
+ await p.context().setOffline(true);
+ await p.reload({waitUntil:"domcontentloaded"});
+ await p.locator('[data-act="scan"]').first().click();
+ await p.uncheck("#second-reader");
+ await upload(Buffer.from(testImages[0][1],"base64"));
+ assert.equal((await report("RESULT offline"))[0],"2029-10-25");
 }finally{await browser.close()}
