@@ -1,4 +1,4 @@
-import { readLabel, productFromLabel, dateFromLabel } from "./scanner.js";
+import { showScanner } from "./scan-ui.js";
 import { startSync } from "./sync.js";
 import { createWorker } from "tesseract.js";
 import "@fontsource-variable/dm-sans/index.css";
@@ -627,74 +627,8 @@ async function remind(test = false) {
     sending = false;
   }
 }
-async function scan() {
-  modal(
-    "Scan a label",
-    `<p>Take a clear photo of the printed date and product name. English text recognition runs on your device.</p>
- <label class="upload">${ico("camera", 32)} Choose a photo<input id="file" type="file" accept="image/*"></label><div id="reading" aria-live="polite"></div>${button("add", "Enter manually", "pencil", "link")}`,
-  );
-  $("#file").onchange = async (e) => {
-    const file = e.target.files[0],
-      out = $("#reading");
-    if (!file) return;
-    e.target.value = "";
-    e.target.disabled = true;
-    out.textContent = "Starting scanner…";
-    let worker, timer, failed;
-    try {
-      const base = location.origin;
-      const bundled = window.ocrAssets?.();
-      const failure = new Promise((_, reject) => {
-        failed = reject;
-        timer = setTimeout(() => reject(new Error("Scanner timed out")), 60000);
-      });
-      const starting = createWorker("eng", 1, {
-        workerPath: bundled?.workerPath || base + "/worker.min.js",
-        workerBlobURL: false,
-        corePath: base + "/tesseract-core-lstm.wasm.js",
-        langPath: base,
-        cacheMethod: "none",
-        errorHandler: failed,
-        logger: (m) => {
-          out.textContent =
-            m.status === "recognizing text"
-              ? "Reading " + Math.round(m.progress * 100) + "%"
-              : "Preparing scanner…";
-        },
-      });
-      worker = await Promise.race([starting, failure]).catch((error) => {
-        starting.then((late) => late.terminate()).catch(() => {});
-        throw error;
-      });
-      const text = await Promise.race([readLabel(worker, file), failure]);
-      const lines = text
-        .split("\n")
-        .map((s) => s.replace(/\s+/g, " ").trim())
-        .filter(Boolean);
-      const detectedDate = dateFromLabel(lines);
-      const { exp } = detectedDate;
-      const product = productFromLabel(lines);
-      const valid =
-        exp &&
-        !isNaN(Date.parse(exp)) &&
-        new Date(exp).toISOString().slice(0, 10) === exp;
-      out.innerHTML = `<div class="note"><strong>${esc(product.name || "Food name unclear")}</strong><p>${product.name ? "Check the suggestion before saving." : "Try a close-up of the product name or type it during review."} ${valid ? "Verify the date against the label." : "Enter any use-by or best-before date manually."}</p></div><pre>${esc(text || "No text detected. Try a brighter photo or crop the label.")}</pre><label>Confirm product name<input id="scan-name" maxlength="60" value="${esc(product.name)}" placeholder="Type the name printed on the package" list="scan-names"></label><datalist id="scan-names">${lines.filter(line => line.length >= 3 && line.length <= 60).map(line => `<option value="${esc(line)}"></option>`).join("")}</datalist>${button("review", "Review item", "check")}`;
-      out.querySelector("button").onclick = () =>
-        edit({
-          ...product,
-          name: out.querySelector("#scan-name").value.trim(),
-          exp: valid ? exp : "",
-          type: detectedDate.type,
-        });
-    } catch {
-      out.textContent =
-        "Could not read this image. Try a JPG or enter manually.";
-    } finally {
-      clearTimeout(timer);
-      e.target.disabled = false;
-      await worker?.terminate();
-    }
-  };
+function scan() {
+  showScanner({modal, edit, createWorker, dialog, esc, button, ico});
 }
 dialog.onclose = () => {
   if (!dialog.open) {

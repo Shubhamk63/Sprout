@@ -121,8 +121,8 @@ try {
       buffer: Buffer.from(data.split(",")[1], "base64"),
     });
     await p
-      .locator("#reading button")
-      .click({ timeout: 18000 })
+      .locator("#reading [data-act=review]")
+      .click({ timeout: 80000 })
       .catch(async (e) => {
         console.log(await p.innerText("#reading"));
         throw e;

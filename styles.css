@@ -1006,3 +1006,22 @@ select,
     padding: 13px;
   }
 }
+
+/* Label scanner */
+.label-reader [hidden] { display:none !important; }
+.label-reader p, .label-reader summary, #stamp-note { font-size:1rem; line-height:1.45; }
+.label-reader p { color:var(--sub); }
+.label-reader .upload { cursor:pointer; padding:12px; }
+.label-reader input, .label-reader select { font-size:1rem; max-width:100%; }
+.label-reader label { font-size:.9rem; }
+.label-reader #reading { display:grid; gap:14px; min-width:0; grid-template-columns:minmax(0,1fr); margin:12px 0; }
+.label-reader #reading .pair { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.label-reader summary { cursor:pointer; color:var(--green); }
+.label-reader button:disabled { opacity:.5; cursor:default; }
+#stamp-note { margin:0; overflow-wrap:anywhere; }
+#stamp-status:not(:empty) { color:var(--green); margin:10px 0; font-weight:600; }
+.stamp-frame { background:#f1f4ee; border-radius:14px; overflow:hidden; display:flex; justify-content:center; margin-bottom:9px; }
+#stamp-preview { display:block; width:auto; height:auto; max-width:100%; max-height:33dvh; cursor:crosshair; touch-action:none; user-select:none; }
+.stamp-controls { display:flex; flex-wrap:wrap; gap:6px 14px; align-items:center; margin:10px 0; }
+.stamp-controls button { min-height:40px; }
+@media(max-width:480px){ .label-reader #reading .pair{grid-template-columns:minmax(0,1fr)} .stamp-controls .btn {flex-basis:100%} }
