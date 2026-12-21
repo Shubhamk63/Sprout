@@ -7,7 +7,7 @@ Download [Sprout.html](https://github.com/Shubhamk63/Sprout/raw/refs/heads/main/
 3. For faint or distant text, draw a box around the date and its label, then choose **Deep scan**. Use **Rotate 90°** for sideways text. To retry a full photo, clear the box.
 4. Select **Review item**. Check the printed instructions and make any corrections before saving.
 
-Sprout reads English print and calendar dates. It cannot recover digits hidden by glare or severe blur. Retake the photo straight on, without flash, and tap the date to focus. A date such as 08/07/2016 needs confirmation. A month and year alone do not establish a day. Check package instructions for shelf life relative to opening or manufacturing.
+Sprout reads English print and calendar dates. It cannot recover digits hidden by glare or severe blur. Retake the photo straight on, without flash, and tap the date to focus. A date such as 08/07/2016 needs confirmation unless the same stamp explicitly states the order, for example DD/MM/YYYY. Sprout also accepts dates printed year first, such as 2026 DEC 22. A month and year alone do not establish a day. Check package instructions for shelf life relative to opening or manufacturing.
 
 ## How recognition works
 

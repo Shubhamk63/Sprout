@@ -1,6 +1,19 @@
 import { dateFromLabel, analyseReads } from "./scanner.js";
 
 const cases = [
+  ["USE BY: 2026 DEC 22","2026-12-22"],
+  ["BEST BEFORE 2027-September-03","2027-09-03","Best-before"],
+  ["EXP 2028FEB29","2028-02-29"],
+  ["EXP 2027 FEB 29",""],
+  ["EXP 2027 FEB",""],
+  ["EXP 2027FEB",""],
+  ["EXP 2027-11",""],
+  ["EXP DATE (DD/MM/YYYY): 08/07/2016","2016-07-08"],
+  ["EXP: 08/07/2016 (MM/DD/YYYY)","2016-08-07"],
+  ["EXP DD-MM-YY 05-07-26","2026-07-05"],
+  ["EXP DD/MM/YY 12/23/26",""],
+  ["EXP MM/DD/YY 23/12/26",""],
+  ["EXP DD/MM/YY or MM/DD/YY 08/07/26",""],
   ["EXP.Date: 25/10/2029","2029-10-25"],
   ["MFGDT 23 DEC 26 EXPDT 30 DEC 26","2026-12-30"],
   ["Exp.Dec 22, 2026","2026-12-22"],
