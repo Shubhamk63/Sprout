@@ -3,7 +3,7 @@
 Sign in to the hosted app and choose **Scan label**. For the current source build run npm ci and npm run build. Older standalone downloads can have a different scanner.
 
 - **On-device vision model** uses an installed multimodal browser model when available. It can suggest a product name and labeled date.
-- **Local stamp VLM** is the default when the browser model is unavailable. Choose a photo, drag a box around the printed date and its caption, then tap **Scan selection**. Enter the product name manually. Use Wi-Fi for the first scan (about 290 MB). You can switch to manual entry while it loads. The download may continue.
+- **Local label VLM** is the default when the browser model is unavailable. Draw a box around the product title, tap **Read food name**, and check the suggestion before selecting **Use name**. Draw a separate box around the printed date and its caption, then tap **Read date**. You can also type either field. Use Wi-Fi for the first scan (about 290 MB). Switching to manual entry can leave the download running.
 - **Read barcode only** checks for a GS1 date without a model download. Most shop barcodes only identify the product. Sprout does not open links found in codes.
 - **Printed text (OCR)** is a separate option for product names and stamps. The notes below describe this option in the standalone demo.
 

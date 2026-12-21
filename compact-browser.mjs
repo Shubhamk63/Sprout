@@ -30,8 +30,8 @@ for(const f of process.argv.slice(2)){
  const {readCompact}=await import('/compact-vision.js');
  const im=await createImageBitmap(await (await fetch('/'+f)).blob());
  const start=performance.now();
- const r=await readCompact(im,{x:16,y:16,w:480,h:480},()=>{});
- return [Math.round(performance.now()-start),r.options,r.choice];
+ const r=await readCompact(im,{x:16,y:16,w:480,h:480},()=>{},()=>true,f.startsWith("name-"));
+ return [Math.round(performance.now()-start),r.product,r.options,r.choice];
  },f));
 }
 }finally{await browser.close();server.close()}

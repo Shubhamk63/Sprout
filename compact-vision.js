@@ -1,4 +1,4 @@
-import {interpretCrop,verifiedDates,hasContrast} from "./vision.js";
+import {interpretVision,interpretCrop,verifiedDates,hasContrast} from "./vision.js";
 const library="https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1/dist/";
 const repo="HuggingFaceTB/SmolVLM-256M-Instruct";
 let pending;
@@ -16,7 +16,22 @@ async function loadModel(progress){
   const model=await t.AutoModelForVision2Seq.from_pretrained(repo,{...settings,dtype:"q4",device:"wasm"});
   return {processor,model,RawImage:t.RawImage};
 }
-export async function readCompact(page,box,progress,active=()=>true){
+// Name-only passes never contribute date options. Reject label boilerplate
+// even when both prompts reproduce it exactly.
+export function titleCandidate(raw){
+  const title=raw.normalize("NFKC").trim().replace(/[.!]+$/,"").trim();
+  if(!/^[\p{L}][\p{L}\p{M} &'’.-]{1,58}$/u.test(title) ||
+    title.split(/\s+/).length>6 ||
+    /\b(?:keep|store|refrigerated|refrigerate|serving|made|may|contain|ingredient|allergen|nutrition|energy|protein|fat|net|expiry|expires|date|before|use|best|after|open|packaged|manufactured|packed|free|price|text|product|picture|image|label|says|visible|written|read|food name|not|sorry|unable|cannot|answer|printed|none|unknown)\b/i.test(title))return "";
+  return interpretVision("NAME: "+title).product.name;
+}
+
+export function confirmedTitle(first,second){
+  const title=titleCandidate(first);
+  return title && title.toLowerCase()===titleCandidate(second).toLowerCase()?title:"";
+}
+
+export async function readCompact(page,box,progress,active=()=>true,nameOnly=false){
   const {x,y,w,h}=box;
   const canvas=document.createElement("canvas");
   canvas.width=canvas.height=512;
@@ -42,14 +57,18 @@ export async function readCompact(page,box,progress,active=()=>true){
   const image=RawImage.fromCanvas(canvas);
   async function read(text,step){
     if(!active())throw Error("Closed");
-    progress("Reading selected stamp · "+step+"/2");
+    progress((nameOnly?"Reading food name":"Reading selected stamp")+" · "+step+"/2");
     const prompt=processor.apply_chat_template([{role:"user",content:[{type:"image"},{type:"text",text}]}],{add_generation_prompt:true});
     const inputs=await processor(prompt,[image]);
     const output=await model.generate({...inputs,max_new_tokens:40,do_sample:false});
     const answer=processor.batch_decode(output.slice(null,[inputs.input_ids.dims[1],null]),{skip_special_tokens:true})[0];
-    return interpretCrop(answer);
+    return nameOnly?answer:interpretCrop(answer);
   }
   const first=await read("Transcribe the visible text exactly. Do not add anything.",1);
+  if(nameOnly){
+    const next=titleCandidate(first)?await read("Copy only the food name printed in the picture. If no name is visible answer NONE.",2):"";
+    return {...interpretCrop(""),product:{name:confirmedTitle(first,next)}};
+  }
   if(!first.options.length)return first;
   return verifiedDates(first,await read("Read this printed stamp. Copy the label and all digits exactly, or reply NONE.",2));
 }

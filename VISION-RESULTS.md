@@ -211,3 +211,40 @@ negative-partial.png 4249 [ ' BEST BEFORE 05/2027' ]
 negative-receipt.png 4107 [ ' PURCHASE Date 2026.11.22' ]
 negative-relative.png 4675 [ ' The text is in black.' ]
 ~~~
+
+## Local title reading, 21 December 2026
+
+Run vision-names.py with Pillow and DejaVu Sans Bold for 13 synthetic English title crops. The earlier local SmolVLM q4 Node setup ran both prompts on each image. First prompt “Transcribe the visible text exactly. Do not add anything.” Second prompt “Copy only the food name printed in the picture. If no name is visible answer NONE.” The deployed implementation skips the second pass if the first candidate fails validation. Replay of paired outputs through confirmedTitle yielded six correct suggestions, zero wrong and three abstentions among nine food names. No suggestions passed for the four controls (price, storage instruction, ingredients, allergen). Cheddar lost its variety on the second pass. Paneer and fresh milk received descriptions of the print on the first pass. No manual corrections were counted as successes.
+
+Real Chromium 156 WebAssembly inference at 390 × 844 used loopback assets with compact-browser.mjs name-bread.png name-allergy.png. Brown Bread passed (118430 ms including startup while sharing CPU with Node inference). CONTAINS MILK was rejected (18542 ms). Neither produced date candidates. These are repeated synthetic fixtures, not physical phone or held-out commercial packaging results. Matching readings can still be wrong. The user must select the suggestion to change the name. A separate simulated Transformers.js UI test confirmed the original typed value is kept until acceptance, and both an existing date and accepted title survive a rejected scan. The offline, two-code, simulated unclassified date, parser and title checks passed.
+
+Raw Node results, milliseconds excluding startup
+
+~~~
+name-allergy.png 3899 [ ' CONTAINS MILK.' ]
+name-blur.png 3121 [ ' Greek Yogurt' ]
+name-bread.png 3088 [ ' Brown Bread' ]
+name-cheddar.png 3393 [ ' Sharp Cheddar Cheese.' ]
+name-curd.png 3155 [ ' Probiotic Curd' ]
+name-milk.png 3597 [ ' The text is written in black font.' ]
+name-nothing.png 3290 [ ' Keep Refrigerated' ]
+name-oat.png 3211 [ ' Oat Milk' ]
+name-paneer.png 3592 [ ' The text is written in black.' ]
+name-powder.png 3775 [ ' Milk Powder' ]
+name-price.png 8384 [ ' MRP 30.00' ]
+name-salty.png 6894 [ ' Ingredients: Salt.' ]
+name-sweet.png 8898 [ ' Milk Chocolate.' ]
+name-allergy.png 6576 [ ' Contains Milk' ]
+name-blur.png 6653 [ ' Greek Yogurt' ]
+name-bread.png 5303 [ ' Brown Bread' ]
+name-cheddar.png 5097 [ ' SHARP CHEESE' ]
+name-curd.png 7145 [ ' Probiotic Curd' ]
+name-milk.png 7051 [ ' Fresh Milk' ]
+name-nothing.png 6486 [ ' Keep Refrigerated' ]
+name-oat.png 7434 [ ' Oat Milk' ]
+name-paneer.png 6320 [ ' Fresh Paneer' ]
+name-powder.png 7152 [ ' Milk Powder' ]
+name-price.png 8860 [ ' MRP 30.00' ]
+name-salty.png 6871 [ ' The ingredients are salt.' ]
+name-sweet.png 6048 [ ' Milk Chocolate' ]
+~~~

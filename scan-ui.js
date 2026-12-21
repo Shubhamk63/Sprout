@@ -7,7 +7,7 @@ import { openPhoto, rotatePhoto, readLabel, analyseReads, mergeResults } from ".
 export function showScanner({modal,edit,createWorker,dialog,esc,button,ico}) {
   modal("Scan a label",`<section class="label-reader">
     <p>Include the date and its label. Photos stay on your device.</p>
-    <label>Photo reader<select id="reader-mode"><option value="vision">On-device vision model</option><option value="compact">Local stamp VLM (beta, ~290 MB)</option><option value="ocr">Printed text (OCR)</option></select></label>
+    <label>Photo reader<select id="reader-mode"><option value="vision">On-device vision model</option><option value="compact">Local label VLM (beta, ~290 MB)</option><option value="ocr">Printed text (OCR)</option></select></label>
     <small id="reader-help">Checking on-device vision support…</small>
     <div id="ocr-settings" hidden><label style="display:flex;align-items:center;gap:10px;margin-top:12px"><input type="checkbox" id="second-reader" style="width:18px;height:18px;accent-color:var(--green)" checked>Double-check difficult labels</label>
     <small>Downloads an extra reader on first use. Turn off for offline scanning.</small></div>
@@ -15,15 +15,17 @@ export function showScanner({modal,edit,createWorker,dialog,esc,button,ico}) {
     <label class="btn secondary" style="position:relative;margin:10px 0;cursor:pointer;overflow:hidden">Read barcode only<input id="barcode-file" type="file" accept="image/*" style="position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer"></label>
     <small>GS1 codes can contain dates. Most retail barcodes only identify the product.</small>
     <section id="stamp-tools" hidden>
-      <div class="stamp-frame"><canvas id="stamp-preview" aria-label="Drag a box around the printed date and its label"></canvas></div>
-      <p>Drag over the date and its label to zoom in, or rotate the photo and scan again.</p>
+      <div class="stamp-frame"><canvas id="stamp-preview" aria-label="Select a printed name or date"></canvas></div>
+      <p>Draw a box around one line of print. Rotate the photo first if needed.</p>
       <div class="stamp-controls">
         <button type="button" class="link" id="turn-stamp">Rotate 90°</button>
         <button type="button" class="link" id="clear-stamp">Clear box</button>
         <button type="button" class="btn secondary" id="scan-stamp">Rescan photo</button>
+        <button type="button" class="btn secondary" id="scan-title" hidden>Read food name</button>
         <button type="button" class="btn secondary" id="deep-scan" hidden>Deep scan</button>
       </div>
     </section>
+    <button type="button" class="btn secondary" id="accept-title" hidden></button>
     <p id="stamp-status" role="status"></p>
     <button id="skip-model" type="button" class="link" hidden>Enter details while the model loads</button>
     <div id="reading" hidden>
@@ -44,12 +46,14 @@ export function showScanner({modal,edit,createWorker,dialog,esc,button,ico}) {
   const retry=$("#scan-stamp"),turn=$("#turn-stamp"),clear=$("#clear-stamp"),review=$('[data-act="review"]');
   const note=$("#stamp-note"),text=results.querySelector("pre"),names=$("#scan-names");
   const codeFile=$("#barcode-file"),deep=$("#deep-scan"),check=$("#second-reader");
-  const mode=$("#reader-mode");
+  const mode=$("#reader-mode"),readTitle=$("#scan-title"),accept=$("#accept-title");
+  function resetTitle(){accept.hidden=true;accept.onclick=null;accept.textContent="";}
+  name.oninput=resetTitle;
   let userSelected=false;
   function describeMode(){
     deep.hidden=$("#ocr-settings").hidden=mode.value!=="ocr";
     $("#reader-help").textContent=mode.value==="compact"
-      ?"Choose a photo, then draw a box around the printed date. The first scan downloads about 290 MB. Use Wi-Fi. Enter the food name yourself."
+      ?"Choose a photo, then draw a box around one food name or one date. Scan them separately. The first scan downloads about 290 MB. Use Wi-Fi."
       :mode.value==="vision"?"Uses your browser’s installed model for product names and dates. Verify the suggestions.":"Read printed names and dates with the standard text scanner.";
     if(page)paint();
   }
@@ -83,7 +87,8 @@ export function showScanner({modal,edit,createWorker,dialog,esc,button,ico}) {
       ctx.strokeStyle="#ffcd58";ctx.lineWidth=3*page.width/preview.clientWidth;
       ctx.strokeRect(x,y,w,h);
     }
-    retry.textContent=selection?"Scan selection":"Rescan photo";
+    readTitle.hidden=mode.value!=="compact" || !selection;
+    retry.textContent=selection?(mode.value==="compact"?"Read date":"Scan selection"):"Rescan photo";
     retry.hidden=mode.value==="compact" && !selection;
     clear.disabled=!selection || busy;
   }
@@ -95,7 +100,7 @@ export function showScanner({modal,edit,createWorker,dialog,esc,button,ico}) {
   preview.onpointerdown=e=>{
     if(busy||!page||!e.isPrimary)return;
     preview.setPointerCapture(e.pointerId);
-    start=point(e);selection=null;paint();
+    resetTitle();start=point(e);selection=null;paint();
   };
   preview.onpointermove=e=>{
     if(!start || !e.isPrimary)return;
@@ -175,13 +180,14 @@ export function showScanner({modal,edit,createWorker,dialog,esc,button,ico}) {
   };
   function lock(on) {
     busy=on;
-    for(const el of [mode,input,codeFile,retry,turn,review,date,type,...choices.children,name,deep,check])el.disabled=on;
+    for(const el of [readTitle,accept,mode,input,codeFile,retry,turn,review,date,type,...choices.children,name,deep,check])el.disabled=on;
     clear.disabled=on||!selection;
     preview.style.touchAction=on?"auto":"none";
     results.setAttribute("aria-busy",String(on));
   }
-  async function run(file,neuralOnly=false,barcodeOnly=false) {
+  async function run(file,neuralOnly=false,barcodeOnly=false,nameOnly=false) {
     if(busy)return;
+    resetTitle();
     lock(true);
     let timer,worker,partialResult,phase="Opening the image",failure,rejectScan,stage="image";
     status.textContent=phase+"…";
@@ -236,7 +242,7 @@ export function showScanner({modal,edit,createWorker,dialog,esc,button,ico}) {
       if(mode.value==="compact"){
         if(!selection){
           display(encoded||{product:{},lines:[],options:[],partial:[]});
-          status.textContent=encoded?.options.length?encoded.message:"Drag over the printed date and its label to reveal Scan selection.";
+          status.textContent=encoded?.options.length?encoded.message:"Select the product title or date, then choose what to read.";
           if(!encoded?.options.length)note.textContent="First scan downloads about 290 MB. You can also enter the details below.";
           return;
         }
@@ -245,13 +251,30 @@ export function showScanner({modal,edit,createWorker,dialog,esc,button,ico}) {
         let timeout;
         try{
           const result=await Promise.race([
-            readCompact(page,selection,announce,()=>active()&&!stopped),
+            readCompact(page,selection,announce,()=>active()&&!stopped,nameOnly),
             new Promise((_,reject)=>{
               timeout=setTimeout(()=>reject(Error("timeout")),300000);
               skip.onclick=cancel=()=>reject(Error("manual"));
             })
           ]);
           if(!active())return;
+          if(nameOnly){
+            const suggestion=result.product.name;
+            if(results.hidden)display(encoded||{product:{},lines:[],options:[],partial:[]});
+            if(suggestion){
+              accept.textContent="Use name · "+suggestion;
+              accept.hidden=false;
+              accept.onclick=()=>{
+                name.value=suggestion;
+                product={};initialName="";
+                resetTitle();
+                status.textContent="Name added. Check the date before saving.";
+                name.focus();
+              };
+              status.textContent="Check the suggested name against the package before using it.";
+            }else status.textContent="Could not verify the name. Select only the product title or type it below.";
+            return;
+          }
           display(result);
           status.textContent=result.options.length?"Two readings agree. Check the date and what it means before saving.":"No matching readings. Try a sharper close-up or enter the details.";
           if(!result.options.length && !encoded?.options.length)note.textContent=status.textContent;
@@ -269,7 +292,7 @@ export function showScanner({modal,edit,createWorker,dialog,esc,button,ico}) {
         catch{
           if(!active())return;
           display(encoded||{lines:[],product:{},options:[],partial:[]});
-          note.textContent=status.textContent=encoded?.options.length?"Vision unavailable. Verify the GS1 date against the package.":"Built-in vision unavailable. Try Local stamp VLM with a date selection, choose Printed text, or enter details manually.";
+          note.textContent=status.textContent=encoded?.options.length?"Vision unavailable. Verify the GS1 date against the package.":"Built-in vision unavailable. Try Local label VLM with a date selection, choose Printed text, or enter details manually.";
           return;
         }
         if(!active())return;
@@ -352,6 +375,7 @@ export function showScanner({modal,edit,createWorker,dialog,esc,button,ico}) {
   }
   codeFile.onchange=()=>{const file=codeFile.files[0];codeFile.value="";if(file)run(file,false,true);};
   input.onchange=()=>{const file=input.files[0];input.value="";if(file)run(file);};
+  readTitle.onclick=()=>run(null,false,false,true);
   retry.onclick=()=>run();
   deep.onclick=()=>run(null,true);
 }

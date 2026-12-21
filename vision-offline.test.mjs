@@ -27,7 +27,7 @@ try{
  await p.mouse.down();
  await p.mouse.move(box.x+.65*box.width,box.y+.9*box.height,{steps:8});
  await p.mouse.up();
- assert.equal(await p.textContent('#scan-stamp'),'Scan selection');
+ assert.equal(await p.textContent('#scan-stamp'),'Read date');
  await p.click('#scan-stamp');
  await (slow?p.click("#skip-model"):Promise.resolve());
  await ready();
