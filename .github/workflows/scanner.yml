@@ -5,6 +5,8 @@ on:
       - 'scanner.js'
       - 'scanner.test.mjs'
       - 'scanner-image.test.mjs'
+      - 'scanner-browser.test.mjs'
+      - 'scan-ui.js'
       - 'sample-label.png'
       - '.github/workflows/scanner.yml'
 permissions:
@@ -22,5 +24,8 @@ jobs:
           node-version: 22
       - run: node scanner.test.mjs
       - run: npm ci --ignore-scripts --no-audit --no-fund
-      - run: npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund pngjs@7.0.0
+      - run: node scanner-browser.test.mjs
+        env:
+          CHROME: /usr/bin/google-chrome
+      - run: npm install --no-save --ignore-scripts --no-audit --no-fund pngjs@7.0.0
       - run: node scanner-image.test.mjs
