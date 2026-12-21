@@ -430,6 +430,46 @@ function analyseReads(reads) {
   return {product,lines,...resolveDates(passes)};
 }
 
+
+// Rescue numeric stamps that were read as words (for example O instead of 0).
+// Number-only passes lose context. Always ask the user to classify the result.
+async function recoverDigits(worker,page,box,blocks,scale,reads) {
+  const fields=[];
+  for (const block of blocks||[]) for (const paragraph of block.paragraphs||[]) {
+    for (const line of paragraph.lines||[]) {
+      if (/MFG|MFD|MANUFACT|BATCH|PACK|PKD|PROD|LOT\b/i.test(line.text)) continue;
+      const words=line.words||[];
+      const part=words.findIndex(word=>/[0-9OI]/i.test(word.text) && /[./-]/.test(word.text));
+      if(part===-1 || !/\d{2}/.test(line.text))continue;
+      const left=words[part].bbox;
+      const right=words[Math.min(words.length-1,part+2)].bbox;
+      const height=left.y1-left.y0;
+      const x=Math.max(0,(left.x0-16-height*.18)/scale);
+      const y=Math.max(0,(left.y0-16-height*.18)/scale);
+      const w=Math.min(page.width-x,(right.x1-left.x0+height*.36)/scale);
+      const h=Math.min(page.height-y,height*1.36/scale);
+      if(w>2*h && h>=6)fields.push({x,y,w,h});
+    }
+  }
+  const recognise=async (r,mode)=>{
+    // Smaller than a full label pass to keep dot-matrix strokes connected.
+    const factor=Math.min(2,1450/Math.max(r.w,r.h),mode===6?2:72/r.h);
+    const cut=canvasOf(r.w*factor+28,r.h*factor+28);
+    const g=cut.getContext("2d");
+    g.fillStyle="white";g.fillRect(0,0,cut.width,cut.height);
+    g.drawImage(page,r.x,r.y,r.w,r.h,14,14,cut.width-28,cut.height-28);
+    await worker.setParameters({tessedit_pageseg_mode:String(mode),tessedit_char_whitelist:"0123456789./- "});
+    const {data}=await worker.recognize(cut);
+    const text=data.text.split("\n").filter(s=>/\d[ ./-]+\d/.test(s)).join("\n");
+    if(text) reads.push({text,confidence:data.confidence,dateOnly:true,numericOnly:true});
+  };
+  for(const field of fields.slice(0,3)) {
+    await recognise(field,7);
+    if(!analyseReads(reads).options.length)await recognise(field,13);
+  }
+  if(!fields.length || !analyseReads(reads).options.length)await recognise(box,6);
+}
+
 async function readLabel(worker,page,rect,progress=()=>{},onPartial=()=>{}) {
   const box=rect || {x:0,y:0,w:page.width,h:page.height};
   const {canvas,scale}=prepare(page,box,!!rect);
@@ -462,6 +502,13 @@ async function readLabel(worker,page,rect,progress=()=>{},onPartial=()=>{}) {
       progress("Checking shadows and faint digits");
       enhance(canvas);
       await pass(canvas,rect && box.w>box.h*4?7:6);
+      result=analyseReads(reads);
+    }
+    if(!result.options.length && !result.partial.length &&
+       (rect || result.lines.some(line=>/[./-].{0,6}20\d{2}|\bEXP|USE BY|BEST BEFORE/i.test(line))) &&
+       !result.lines.every(line=>/\b(MFG|MFD|PKD|MANUFACTURED|PACKED|BATCH|LOT|PROD)\b/i.test(line))) {
+      progress("Reading the printed digits separately");
+      await recoverDigits(worker,page,box,first.blocks,scale,reads);
       result=analyseReads(reads);
     }
     return {...result,...stats};

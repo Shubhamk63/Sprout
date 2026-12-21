@@ -18,11 +18,13 @@ try {
      console.log("Demo response",res.status,res.headers.get("content-type"),bytes.length,bytes.equals(file));
      if(res.ok && res.headers.get("content-type")?.includes("text/html") && bytes.equals(file)){
        url=link;
-       await p.route(link,r=>r.fulfill({body:bytes,contentType:"text/html"}));
+
      }
    } catch(e){console.log("Preview check",e.message)}
  }
- await p.goto(url,{waitUntil:"domcontentloaded"});
+ const response=await p.goto(url,{waitUntil:"domcontentloaded"});
+ console.log("Direct navigation",url,response?.status());
+ if(url===link)assert.ok((await response.body()).equals(file));
  await p.locator('[data-act="scan"]').first().click({timeout:12000});
  const label=readFileSync("sample-label.png");
  const testImages=await p.evaluate(async b64=>{
@@ -43,7 +45,7 @@ try {
     await p.waitForFunction(()=>!document.querySelector("#file").disabled);
     const status=await p.innerText("#stamp-status");
     const date=await p.inputValue("#stamp-date");
-    console.log("OCR test",status,date,(await p.textContent("#reading pre")).slice(0,160));
+    console.log("OCR test",status,date,(await p.textContent("#reading pre")).slice(0,460));
     return date;
  };
  const dates=[];
@@ -59,6 +61,14 @@ try {
    if(photo?.ok){
      await submit(Buffer.from(await photo.arrayBuffer()));
      console.log("Date alternatives",await p.textContent("#stamp-choice"));
+     const b=await p.locator("#stamp-preview").boundingBox();
+     await p.mouse.move(b.x+.37*b.width,b.y+.80*b.height);
+     await p.mouse.down();
+     await p.mouse.move(b.x+.99*b.width,b.y+.98*b.height,{steps:6});
+     await p.mouse.up();
+     await p.click("#scan-stamp");
+     await p.waitForFunction(()=>!document.querySelector("#file").disabled);
+     console.log("Crop result",await p.textContent("#stamp-choice"),(await p.textContent("#reading pre")).slice(0,160));
    }
  }
  assert.deepEqual(dates,Array(4).fill("2029-10-25"));
