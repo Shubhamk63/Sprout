@@ -1,12 +1,19 @@
+import {readCompact} from "./compact-vision.js";
+import {visionRead} from "./vision.js";
+import {readPackageCode} from "./package-code.js";
 import { readNeural } from "./neural-reader.js";
 import { openPhoto, rotatePhoto, readLabel, analyseReads, mergeResults } from "./scanner.js";
 
 export function showScanner({modal,edit,createWorker,dialog,esc,button,ico}) {
   modal("Scan a label",`<section class="label-reader">
     <p>Include the date and its label. Photos stay on your device.</p>
-    <label style="display:flex;align-items:center;gap:10px;margin-top:12px"><input type="checkbox" id="second-reader" style="width:18px;height:18px;accent-color:var(--green)" checked>Double-check difficult labels</label>
-    <small>Downloads an extra reader on first use. Turn off for offline scanning.</small>
+    <label>Photo reader<select id="reader-mode"><option value="vision">On-device vision model</option><option value="compact">Local stamp VLM (beta, ~290 MB)</option><option value="ocr">Printed text (OCR)</option></select></label>
+    <small>Use the built-in model when available. Local stamp VLM downloads about 290 MB on first scan and can be slow on phones. Verify every date.</small>
+    <div id="ocr-settings" hidden><label style="display:flex;align-items:center;gap:10px;margin-top:12px"><input type="checkbox" id="second-reader" style="width:18px;height:18px;accent-color:var(--green)" checked>Double-check difficult labels</label>
+    <small>Downloads an extra reader on first use. Turn off for offline scanning.</small></div>
     <label class="upload">${ico("camera",26)} Choose a photo<input id="file" type="file" accept="image/*"></label>
+    <label class="btn secondary" style="position:relative;margin:10px 0;cursor:pointer;overflow:hidden">Read barcode only<input id="barcode-file" type="file" accept="image/*" style="position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer"></label>
+    <small>GS1 codes can contain dates. Most retail barcodes only identify the product.</small>
     <section id="stamp-tools" hidden>
       <div class="stamp-frame"><canvas id="stamp-preview" aria-label="Drag a box around the printed date and its label"></canvas></div>
       <p>Drag over the date and its label to zoom in, or rotate the photo and scan again.</p>
@@ -14,7 +21,7 @@ export function showScanner({modal,edit,createWorker,dialog,esc,button,ico}) {
         <button type="button" class="link" id="turn-stamp">Rotate 90°</button>
         <button type="button" class="link" id="clear-stamp">Clear box</button>
         <button type="button" class="btn secondary" id="scan-stamp">Rescan photo</button>
-        <button type="button" class="btn secondary" id="deep-scan">Deep scan</button>
+        <button type="button" class="btn secondary" id="deep-scan" hidden>Deep scan</button>
       </div>
     </section>
     <p id="stamp-status" role="status"></p>
@@ -35,8 +42,10 @@ export function showScanner({modal,edit,createWorker,dialog,esc,button,ico}) {
   const results=$("#reading"),name=$("#scan-name"),date=$("#stamp-date"),type=$("#stamp-type"),choices=$("#stamp-choice");
   const retry=$("#scan-stamp"),turn=$("#turn-stamp"),clear=$("#clear-stamp"),review=$('[data-act="review"]');
   const note=$("#stamp-note"),text=results.querySelector("pre"),names=$("#scan-names");
-  const deep=$("#deep-scan"),check=$("#second-reader");
-  let page,selection,start,busy=false,product={},initialName="",cancel,manualDate=false;
+  const codeFile=$("#barcode-file"),deep=$("#deep-scan"),check=$("#second-reader");
+  const mode=$("#reader-mode");
+  mode.onchange=()=>{deep.hidden=$("#ocr-settings").hidden=mode.value!=="ocr";};
+  let encoded,page,selection,start,busy=false,product={},initialName="",cancel,manualDate=false;
   const active=()=>dialog.open && input.isConnected;
   const watcher=new MutationObserver(()=>{
     if(!active()) {watcher.disconnect();cancel?.();page=null;}
@@ -90,6 +99,11 @@ export function showScanner({modal,edit,createWorker,dialog,esc,button,ico}) {
     if(hit)note.textContent=human(hit.exp)+" · "+hit.type+". Verify this against the package.";
   }
   function display(result) {
+    if(encoded?.options.length && result!==encoded){
+      const product=result.product;
+      result={...mergeResults(result,encoded),product};
+    }
+    if(mode.value!=="ocr" && result!==encoded)result.choice=null;
     const {lines,options,choice,partial}=result;
     if(result.product.name && (!name.value || (!selection && initialName===name.value))) {
       product=result.product;
@@ -136,12 +150,12 @@ export function showScanner({modal,edit,createWorker,dialog,esc,button,ico}) {
     exp:date.value,type:date.value?type.value:"Unknown"});
   function lock(on) {
     busy=on;
-    for(const el of [input,retry,turn,review,date,type,...choices.children,name,deep,check])el.disabled=on;
+    for(const el of [mode,input,codeFile,retry,turn,review,date,type,...choices.children,name,deep,check])el.disabled=on;
     clear.disabled=on||!selection;
     preview.style.touchAction=on?"auto":"none";
     results.setAttribute("aria-busy",String(on));
   }
-  async function run(file,neuralOnly=false) {
+  async function run(file,neuralOnly=false,barcodeOnly=false) {
     if(busy)return;
     lock(true);
     let timer,worker,partialResult,phase="Opening the image",failure,rejectScan,stage="image";
@@ -166,13 +180,60 @@ export function showScanner({modal,edit,createWorker,dialog,esc,button,ico}) {
     }
     try {
       if(file) {
-        selection=start=page=null;
+        encoded=selection=start=page=null;
         tools.hidden=results.hidden=true;
         name.value=initialName="";product={};manualDate=false;date.value="";type.value="Unknown";
         page=await openPhoto(file);
         if(!active())return;
         tools.hidden=false;
         paint();
+        status.textContent="Checking for a GS1 date…";
+        try {encoded=await readPackageCode(page);}
+        catch {encoded={product:{},lines:[],partial:[],options:[],message:"Barcode reader unavailable. Try the printed date."};}
+        if(!active())return;
+        if(barcodeOnly){
+          display(encoded);
+          status.textContent=encoded.message;
+          if(!encoded.options.length)note.textContent="You can also enter the date below.";
+          return;
+        }
+      }
+      if(mode.value==="compact"){
+        if(!selection){
+          display(encoded||{product:{},lines:[],options:[],partial:[]});
+          status.textContent=note.textContent="Drag a box around just the date and its label. Tap Scan selection to load the local model (about 290 MB on first use).";
+          return;
+        }
+        let timeout;
+        try{
+          const result=await Promise.race([
+            readCompact(page,selection,announce,()=>active()&&!stopped),
+            new Promise((_,reject)=>{timeout=setTimeout(()=>reject(Error("timeout")),180000);})
+          ]);
+          if(!active())return;
+          display(result);
+          status.textContent=result.options.length?"Two readings agree. Check the date and what it means before saving.":"No matching readings. Try a sharper close-up or enter the details.";
+          if(!result.options.length && !encoded?.options.length)note.textContent=status.textContent;
+        }catch{
+          if(active())status.textContent="Local model unavailable or too slow. Choose another reader or enter the date manually.";
+        }finally{clearTimeout(timeout);}
+        return;
+      }
+      if(mode.value==="vision"){
+        let result;
+        try{result=await visionRead(page,selection,announce);}
+        catch{
+          if(!active())return;
+          display(encoded||{lines:[],product:{},options:[],partial:[]});
+          note.textContent=status.textContent=encoded?.options.length?"Vision unavailable. Verify the GS1 date against the package.":"Built-in vision unavailable. Try Local stamp VLM with a date selection, choose Printed text, or enter details manually.";
+          return;
+        }
+        if(!active())return;
+        display(result);
+        if(!manualDate && !encoded?.options.length)date.value="";
+        status.textContent="Vision suggestions only. Compare the name and date with the photo.";
+        if(!result.options.length && !encoded?.options.length)note.textContent="No clear date. Select a closer area and rescan.";
+        return;
       }
       if(neuralOnly) {
         const result=await secondPass();
@@ -220,6 +281,7 @@ export function showScanner({modal,edit,createWorker,dialog,esc,button,ico}) {
       }
     } catch(err) {
       if(!active())return;
+      if(encoded?.options.length && !neuralOnly){display(encoded);status.textContent=encoded.message;return;}
       if(page && !neuralOnly && check.checked && stage!=="image") {
         clearTimeout(timer);
         await worker?.terminate();worker=null;
@@ -244,6 +306,7 @@ export function showScanner({modal,edit,createWorker,dialog,esc,button,ico}) {
       await worker?.terminate();
     }
   }
+  codeFile.onchange=()=>{const file=codeFile.files[0];codeFile.value="";if(file)run(file,false,true);};
   input.onchange=()=>{const file=input.files[0];input.value="";if(file)run(file);};
   retry.onclick=()=>run();
   deep.onclick=()=>run(null,true);

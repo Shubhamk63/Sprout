@@ -106,3 +106,75 @@ crop-skew.png 3598 [ ' EXP 25/10/2029' ]
 crop-tiny.png 3030 [ ' 121029' ]
 blank.png 3018 [ ' 12345' ]
 ~~~
+
+## Four new photographs, 21 December 2026
+
+Test set from [khaejun/expiry-date-ocr](https://github.com/khaejun/expiry-date-ocr/tree/4bbea9d95d0b1bed0e7a2e952afab8342f6a38fa/data/sample_test), files 000002.jpg through 000005.jpg, downloaded as hold2.jpg through hold5.jpg. They were unseen by the earlier benchmark. Whole photos include Korean and English text, curved containers and dot-matrix printing. No photo was sent to a model service. We cannot establish the exact expiry meaning from the isolated stamps alone.
+
+SmolVLM-256M-Instruct q4 ran locally using the same node configuration as above. The full-frame prompt was “Copy the product name and expiry date. Use NAME: and STAMP: lines. Omit unknown fields.” All four outputs failed the requested format. The adapter returned no names and no dates. The first output had the right digits with commas, the second an incorrect name. The remaining two had unrelated or garbled digits. Product titles are partly obscured or absent, so these are field abstentions, not an exact-name accuracy estimate.
+
+The stamp experiment used manually selected boxes, resized, converted to grayscale and padded with vision-heldout.py. Each region received both prompts from the previous experiment. These are assisted transcriptions. They do not demonstrate automatic date location. The two prompts agreed on the digits for examples 2, 3 and 5. Example 4 included a time and produced no usable date. For selected stamps only, matching standalone YYYY.MM.DD strings can now be shown with type Unknown and no preselection. A date without a caption never becomes an automatic expiry. Names were not evaluated on the crops.
+
+### Local Node inference in milliseconds
+
+~~~
+hold2.jpg 3444 [ ' 2025,12,11' ]
+hold3.jpg 3134 [ ' Caramel PolChex.' ]
+hold4.jpg 3925 [ ' 20240648-38' ]
+hold5.jpg 4349 [ ' 2026.07"2022.6" is the 2026.07" mark.' ]
+stamp2.png 3931 [ ' 2025.12.11' ]
+stamp3.png 3518 [ ' 2026.05.12' ]
+stamp4.png 3633 [ ' 2022021416\nThe number is printed in the upper right corner.' ]
+stamp5.png 3500 [ ' 2026.07.02' ]
+stamp2.png 3698 [ ' 2025.12.11' ]
+stamp3.png 3368 [ ' 2026.05.12' ]
+stamp4.png 3589 [ ' 2022021416' ]
+stamp5.png 4590 [ ' 2026.07.02' ]
+~~~
+
+### Chromium WebAssembly inference
+
+Chromium 156 on the same Linux host at 390 × 844. Real single-threaded Transformers.js 3.8.1 WebAssembly inference using model assets served over loopback, without remote downloads. The test harness redirects library and model origins only. Run compact-browser.mjs with stamp2.png through stamp5.png and blank.png in MODEL_DIR, alongside the weights and installed Transformers.js. The library and pinned model configuration URLs separately returned HTTP 200. End-to-end downloads of all pinned weights in a phone browser remain unverified.
+
+Assisted date transcription yielded three correct digit strings, zero incorrect and one withheld. No date types were inferred and no reminder dates were preselected. The blank control exited before inference. Physical phone memory and latency remain unknown. The compact reader requires an explicit selection before its approximately 290 MB first use. vision-offline.test.mjs confirmed a blocked library download preserved a manual date and unlocked review after building. Treat the reader as experimental. Build from source to try this revision. The prebuilt download and public site have not been replaced.
+
+~~~
+stamp2.png [
+  41742,
+  [
+    {
+      exp: '2025-12-11',
+      type: 'Unknown',
+      evidence: '2025.12.11',
+      ambiguous: false
+    }
+  ],
+  null
+]
+stamp3.png [
+  33440,
+  [
+    {
+      exp: '2026-05-12',
+      type: 'Unknown',
+      evidence: '2026.05.12',
+      ambiguous: false
+    }
+  ],
+  null
+]
+stamp4.png [ 22449, [], null ]
+stamp5.png [
+  32035,
+  [
+    {
+      exp: '2026-07-02',
+      type: 'Unknown',
+      evidence: '2026.07.02',
+      ambiguous: false
+    }
+  ],
+  null
+]
+blank.png [ 4, [], null ]
+~~~

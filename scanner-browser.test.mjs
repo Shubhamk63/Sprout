@@ -12,6 +12,7 @@ try {
  p.on("console",m=>{if(m.type()==="warning"||m.type()==="error")console.log("Warning",m.text().slice(0,180));});
  await p.goto(local);
  await p.locator('[data-act="scan"]').first().click({timeout:12000});
+ if(await p.locator('#reader-mode').count())await p.selectOption('#reader-mode','ocr');
  const label=readFileSync("sample-label.png");
  const testImages=await p.evaluate(async b64=>{
    const img=new Image();
@@ -70,6 +71,7 @@ try {
  assert.equal(await p.inputValue('#edit [name="exp"]'),dates.at(-1));
  await p.click('[data-act="close"]');
  await p.locator('[data-act="scan"]').first().click();
+ if(await p.locator('#reader-mode').count())await p.selectOption('#reader-mode','ocr');
  const pack=await p.evaluate(()=>{
    const c=document.createElement('canvas');c.width=864;c.height=1152;
    const g=c.getContext("2d");
@@ -142,6 +144,7 @@ try {
  await p.context().setOffline(true);
  await p.reload({waitUntil:"domcontentloaded"});
  await p.locator('[data-act="scan"]').first().click();
+ if(await p.locator('#reader-mode').count())await p.selectOption('#reader-mode','ocr');
  await p.uncheck("#second-reader");
  await upload(Buffer.from(testImages[0][1],"base64"));
  assert.equal((await report("RESULT offline"))[0],"2029-10-25");
