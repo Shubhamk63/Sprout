@@ -4,7 +4,7 @@ const dairy = [
   "ice cream",
   "cream cheese",
   "cottage cheese",
-  "cheese",
+  "cheese", "mozzarella", "cheddar", "parmesan", "feta", "ricotta", "probiotic curd",
   "paneer",
   "buttermilk",
   "butter",
@@ -72,6 +72,11 @@ const foods = [
   "ketchup",
   "jam",
   "honey",
+  "tofu", "quinoa", "granola", "muesli", "chickpeas", "lentils",
+  "corn flakes", "cornflakes", "brown rice", "basmati rice", "wheat flour", "masala",
+  "vermicelli", "mayonnaise", "mustard", "sauce", "jam", "chutney", "pickle", "soup",
+  "chips", "crackers", "pomegranate", "orange juice", "coconut water", "smoothie",
+  "almonds", "cashews", "peanuts", "pistachios", "raisins", "flax seeds", "chia seeds",
 ];
 
 export function productFromLabel(lines) {
@@ -132,7 +137,9 @@ const dates = new RegExp([
 function cleanStamp(value) {
   return value.normalize("NFKC").toUpperCase().replace(/[–—−]/g,"-")
     .replace(/\s+/g," ").trim().replace(/\b0CT/g,"OCT").replace(/\bN0V/g,"NOV")
-    .replace(/\bDECEMBER\b/g,"DEC").replace(/\bEX[PР][.]?/g,"EXP")
+    .replace(/\bDECEMBER\b/g,"DEC").replace(/\bEX[PР]/g,"EXP")
+    .replace(/\b(EXPIRY|EXPIRATION|EXP|MFG|MFD|PKD|USEBY|BESTBEFORE)[.:-]*(?:DATE|DT)\b/g,"$1 ")
+    .replace(/\b(BESTBEFORE|BESTBY|USEBY|EXPIRY|BBE|EXP)(?=JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)/g,"$1 ")
     .replace(/\bEXP[1I]RY/g,"EXPIRY").replace(/\bUSE\s*8Y\b/g,"USE BY")
     .replace(/(?<=\d)[OI|]+(?=[\d./ -]|$)|(?<![A-Z])[OI|]+(?=\d)/g,
       s=>s.replace(/O/g,"0").replace(/[I|]/g,"1"));
@@ -379,7 +386,7 @@ export function mergeResults(first,extra) {
   if(!extra)return first;
   const dates=resolveDates([first,extra].map(s=>({entries:s.options,partial:s.partial})));
   return {...first,...dates,lines:[...new Set([...extra.lines,...first.lines])],
-    product:extra.product.name?extra.product:first.product};
+    product:extra.product.name?extra.product:(extra.lines.length>5 && !extra.lines.some(line=>line.toLowerCase().includes(first.product.name.toLowerCase()))?{name:""}:first.product)};
 }
 
 export function analyseReads(reads) {
@@ -387,8 +394,14 @@ export function analyseReads(reads) {
     const lines=data.text.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
     return {lines, dateOnly:data.dateOnly, ...inspectDates(lines), product:productFromLabel(lines), confidence:data.confidence||0};
   });
-  let product=passes.filter(p=>p.product.name && !p.dateOnly)
-    .sort((a,b)=>b.confidence-a.confidence)[0]?.product || {name:""};
+  const known=p=>dairy.includes(p.product.name.toLowerCase()) || foods.includes(p.product.name.toLowerCase());
+  const candidates=passes.filter(p=>p.product.name && !p.dateOnly);
+  // A matching full phrase beats a noisy suffix from a higher-scoring page.
+  const score=p=>p.confidence + (known(p)?26:0) +
+    16*candidates.filter(q=>q.product.name===p.product.name).length;
+  const best=candidates.sort((a,b)=>score(b)-score(a))[0];
+  const corroborated=best && candidates.filter(p=>p.product.name===best.product.name).length>1;
+  let product=best && (best.confidence>=52 || corroborated) ? best.product : {name:""};
   const titleLines=reads.flatMap(r=>r.titles||[]);
   // Prefer a large, specific product heading over an ingredient in small print.
   for(const t of titleLines) {

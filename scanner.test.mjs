@@ -1,6 +1,11 @@
 import { dateFromLabel, analyseReads } from "./scanner.js";
 
 const cases = [
+  ["EXP.Date: 25/10/2029","2029-10-25"],
+  ["MFGDT 23 DEC 26 EXPDT 30 DEC 26","2026-12-30"],
+  ["Exp.Dec 22, 2026","2026-12-22"],
+  ["BESTBEFOREAPR 19, 2028","2028-04-19","Best-before"],
+  ["EXPIRYDATE 22 DEC 2026","2026-12-22"],
   ["Sharp cheddar cheese\nMANUFACTURING DATE (MFG): NOV 22, 2026\nEXPIRY DATE (USE BY): DEC 22, 2026","2026-12-22"],
   ["EXP: 22 DEC 2026","2026-12-22"],
   ["EXP 22DEC26","2026-12-22"],
@@ -62,7 +67,7 @@ check(cheese.product.name==="Sharp cheddar cheese" && cheese.choice?.exp==="2026
 const mixed=scan("FRESH MILK\nMFG 17 DEC 26", "BEST BEFORE\n25 DEC 2026");
 check(mixed.product.name==="Fresh milk" && mixed.choice?.type==="Best-before" && mixed.choice.exp==="2026-12-25","Combine name and date from separate passes");
 const ambiguous=scan("Mfg.Date 09/07/2013\nExp.Date 08/07/2016");
-check(!ambiguous.choice && ambiguous.options.length===2 && ambiguous.options.every(h=>h.exp.startsWith("2016-")),"Exclude manufacturing and offer both date orders");
+check(!ambiguous.choice && ambiguous.options.length===2 && ambiguous.options.every(h=>h.exp.startsWith("2016-") && h.type==="Use-by"),"Exclude manufacturing and offer both date orders");
 const conflict=scan("EXP 22 DEC 26","EXP 23 DEC 26");
 check(!conflict.choice && conflict.options.length===2,"Conflicting OCR results need review");
 const single=scan("2027.06.26\nLOT NO 543123");

@@ -17,7 +17,7 @@ try {
    const img=new Image();
    img.src="data:image/png;base64,"+b64;
    await img.decode();
-   return ["original","dark","soft","both","glare","skew","sideways","inverted","small"].map(kind=>{
+   return ["original","dark","soft","both","glare","skew","sideways","inverted","small","upside down","pale","shadow","tiny"].map(kind=>{
      const c=document.createElement("canvas");
      c.width=kind==="sideways"?img.height:img.width;
      c.height=kind==="sideways"?img.width:img.height;
@@ -25,10 +25,17 @@ try {
      ctx.fillStyle="#fafafa";ctx.fillRect(0,0,c.width,c.height);
      ctx.translate(c.width/2,c.height/2);
      if(kind==="sideways")ctx.rotate(Math.PI/2);
+     if(kind==="upside down")ctx.rotate(Math.PI);
+     if(kind==="tiny")ctx.scale(.17,.17);
      if(kind==="skew")ctx.rotate(-.15);
      if(kind==="small")ctx.scale(.31,.31);
-     ctx.filter=({dark:"brightness(16%)",soft:"blur(2px)",both:"brightness(18%) blur(2px)",inverted:"invert(1)"})[kind]||"none";
+     ctx.filter=({dark:"brightness(16%)",soft:"blur(2px)",both:"brightness(18%) blur(2px)",inverted:"invert(1)",pale:"contrast(14%)"})[kind]||"none";
      ctx.drawImage(img,-img.width/2,-img.height/2);
+     if(kind==="shadow"){
+       const mask=ctx.createLinearGradient(-300,0,80,0);
+       mask.addColorStop(0,"#000d");mask.addColorStop(1,"#0000");
+       ctx.fillStyle=mask;ctx.fillRect(-430,-140,860,280);
+     }
      if(kind==="glare"){
        const shine=ctx.createLinearGradient(-255,0,40,20);
        shine.addColorStop(0,"#fff0");shine.addColorStop(.5,"#ffffffc0");shine.addColorStop(1,"#fff0");
@@ -51,14 +58,34 @@ try {
    await upload(Buffer.from(image,"base64"));
    dates.push((await report("RESULT "+kind))[0]);
    if(kind==="original"){
+     await p.fill("#stamp-date","");
+     await p.setInputFiles("#file",{name:"test.jpg",mimeType:"image/jpeg",buffer:Buffer.from(image,"base64")});
+     await wait();
+     await p.evaluate(()=>{document.querySelector("#stamp-date").value="";});
      await p.click("#deep-scan");
-     await report("DEEP original");
+     assert.equal((await report("DEEP original"))[0],"2029-10-25");
    }
  }
  await p.click('[data-act="review"]');
  assert.equal(await p.inputValue('#edit [name="exp"]'),dates.at(-1));
  await p.click('[data-act="close"]');
  await p.locator('[data-act="scan"]').first().click();
+ const pack=await p.evaluate(()=>{
+   const c=document.createElement('canvas');c.width=864;c.height=1152;
+   const g=c.getContext("2d");
+   g.fillStyle="#cdac80";g.fillRect(0,0,864,1152);
+   g.fillStyle="#f5bd59";g.fillRect(215,260,440,690);
+   g.fillStyle="#fff9ec";g.fillRect(250,310,383,550);
+   g.fillStyle="#23382e";g.font="15px Arial";
+   g.fillText("MANUFACTURING DATE (MFG): NOV 22, 2026",265,365);
+   g.fillText("EXPIRY DATE (USE BY): DEC 22, 2026",265,391);
+   g.font="bold 23px Arial";g.fillText("SHARP CHEDDAR CHEESE",270,540);
+   g.font="15px Arial";g.fillText("NUTRITION FACTS",270,680);
+   g.fillText("INGREDIENTS: Milk, Salt, Enzymes.",270,705);
+   return c.toDataURL("image/jpeg",.82).split(",")[1];
+ });
+ await upload(Buffer.from(pack,"base64"));await report("PHOTO cheese");
+ await p.click("#deep-scan");await report("DEEP cheese");
  // Read only a public dated example, pinned to its original repository.
  if(process.env.GITHUB_SHA){
    const photo=await fetch("https://raw.githubusercontent.com/AasthaSingh03/ExpiryDate-prediction/636124a0172b543e8d6c343eca02a45a1d79580a/static/uploads/upload_20250316_0521_Screenshot_2025-03-16_052130.jpg",{signal:AbortSignal.timeout(10000)}).catch(()=>null);

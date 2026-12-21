@@ -20,7 +20,7 @@ export function showScanner({modal,edit,createWorker,dialog,esc,button,ico}) {
     <p id="stamp-status" role="status"></p>
     <div id="reading" hidden>
       <div class="note" id="stamp-note"></div>
-      <label id="stamp-choices">Dates found<select id="stamp-choice"></select></label>
+      <div id="stamp-choices"><strong>Dates found</strong><div id="stamp-choice" style="display:grid;gap:8px;margin-top:8px"></div></div>
       <div class="pair"><label>Printed date<input id="stamp-date" type="date"></label>
       <label>Date type<select id="stamp-type"><option>Unknown</option><option>Use-by</option><option>Best-before</option><option>Personal reminder</option></select></label></div>
       <label>Confirm product name<input id="scan-name" maxlength="60" list="scan-names" placeholder="Enter the name on the pack"></label>
@@ -36,7 +36,7 @@ export function showScanner({modal,edit,createWorker,dialog,esc,button,ico}) {
   const retry=$("#scan-stamp"),turn=$("#turn-stamp"),clear=$("#clear-stamp"),review=$('[data-act="review"]');
   const note=$("#stamp-note"),text=results.querySelector("pre"),names=$("#scan-names");
   const deep=$("#deep-scan"),check=$("#second-reader");
-  let page,selection,start,busy=false,product={},initialName="",cancel;
+  let page,selection,start,busy=false,product={},initialName="",cancel,manualDate=false;
   const active=()=>dialog.open && input.isConnected;
   const watcher=new MutationObserver(()=>{
     if(!active()) {watcher.disconnect();cancel?.();page=null;}
@@ -97,22 +97,37 @@ export function showScanner({modal,edit,createWorker,dialog,esc,button,ico}) {
     }
     names.innerHTML=lines.filter(s=>s.length>=3&&s.length<=60&&!/\d{2}/.test(s)).slice(0,30)
       .map(s=>`<option value="${esc(s)}"></option>`).join("");
-    choices.replaceChildren(new Option("Choose the printed date",""));
-    options.forEach((hit,i)=>choices.add(new Option(human(hit.exp)+" · "+hit.type+" — "+hit.evidence,String(i))));
-    $("#stamp-choices").hidden=options.length===0;
-    choices.value=choice?String(options.indexOf(choice)):"";
-    const guidance=options.length?"Check the stamp and choose the matching date below. For an unlabelled date, select its type too.":
+    const guidance=options.length===1?"Check the printed date below and select it if it matches the label.":
+      options.length?"Choose the date that matches the package. Check the order of the day and month.":
       partial.length?"Only a month and year were clear ("+partial[0]+"). Check the package before setting a reminder.":
-      "No complete expiry date was clear. Draw a box around the stamp and rescan. If the digits blur together, try a closer, brighter photo or enter the date below.";
-    note.textContent=guidance;
-    fill(choice);
-    choices.onchange=()=>{
-      note.textContent=guidance;
-      fill(choices.value===""?null:options[Number(choices.value)]);
-    };
+      "No full expiry date found. Drag a box around the stamp and tap Deep scan, or take a closer photo with less glare.";
+    function selectDate(hit) {
+      fill(hit);
+      if(!hit)note.textContent=guidance;
+      else if(hit.type==="Unknown")note.textContent=human(hit.exp)+" detected. Check what this date means and set the date type below.";
+      for(const [i,b] of [...choices.children].entries()){
+        b.setAttribute("aria-pressed",String(options[i]===hit));
+        b.style.background=options[i]===hit?"#e3f2e7":"white";
+      }
+    }
+    choices.replaceChildren();
+    options.forEach(hit=>{
+      const b=document.createElement("button");
+      b.type="button";b.className="btn secondary";
+      b.style.cssText="display:grid;text-align:left;justify-content:stretch;white-space:normal;overflow-wrap:anywhere;gap:3px;padding:10px 12px;min-width:0";
+      const evidence=document.createElement("small");
+      evidence.textContent=hit.evidence;
+      b.append(human(hit.exp)+" · "+(hit.type==="Unknown"?"Check type":hit.type),evidence);
+      b.onclick=()=>{manualDate=true;selectDate(hit);};
+      choices.append(b);
+    });
+    $("#stamp-choices").hidden=options.length===0;
+    if(!manualDate)selectDate(choice);
+    else note.textContent="Your date was kept. Select a result above the date field to change it.";
     date.oninput=type.onchange=()=>{
-      choices.value="";
-      note.textContent=date.value?"Check your date and its type against the label.":guidance;
+      manualDate=true;
+      for(const b of choices.children){b.setAttribute("aria-pressed","false");b.style.background="white";}
+      note.textContent=date.value?"Verify the date and type before saving.":guidance;
     };
     text.textContent=lines.join("\n")||"No text detected.";
     results.hidden=false;
@@ -121,7 +136,7 @@ export function showScanner({modal,edit,createWorker,dialog,esc,button,ico}) {
     exp:date.value,type:date.value?type.value:"Unknown"});
   function lock(on) {
     busy=on;
-    for(const el of [input,retry,turn,review,date,type,choices,name,deep,check])el.disabled=on;
+    for(const el of [input,retry,turn,review,date,type,...choices.children,name,deep,check])el.disabled=on;
     clear.disabled=on||!selection;
     preview.style.touchAction=on?"auto":"none";
     results.setAttribute("aria-busy",String(on));
@@ -153,7 +168,7 @@ export function showScanner({modal,edit,createWorker,dialog,esc,button,ico}) {
       if(file) {
         selection=start=page=null;
         tools.hidden=results.hidden=true;
-        name.value=initialName="";product={};
+        name.value=initialName="";product={};manualDate=false;date.value="";type.value="Unknown";
         page=await openPhoto(file);
         if(!active())return;
         tools.hidden=false;

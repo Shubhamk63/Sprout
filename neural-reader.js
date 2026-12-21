@@ -142,7 +142,17 @@ export async function readNeural(photo,selection,progress,cancelled=()=>false) {
     ctx.translate(-region.x,-region.y);
     ctx.drawImage(photo,box.x,box.y,box.w,box.h,0,0,w,h);
     ctx.restore();
-    const result=decode(await infer(ort,recognise,ctx,false));
+    let result=decode(await infer(ort,recognise,ctx,false));
+    // Vertical and upside-down stamps can have the correct baseline but
+    // reversed reading direction. Check both and keep the stronger reading.
+    if(result.confidence<.72 || Math.abs(region.angle)>1.0 || !result.text){
+      const reversed=plane(ctx.canvas.width,48);
+      reversed.fillStyle="rgb(127,127,127)";reversed.fillRect(0,0,ctx.canvas.width,48);
+      reversed.translate(width,48);reversed.rotate(Math.PI);
+      reversed.drawImage(ctx.canvas,0,0,width,48,0,0,width,48);
+      const other=decode(await infer(ort,recognise,reversed,false));
+      if(other.text && (!result.text || other.confidence>result.confidence))result=other;
+    }
     if(result.text && result.confidence>=.55)words.push({...region,...result});
   }
   const lines=joinRows(words);
