@@ -80,7 +80,12 @@ try {
    g.fillText("MANUFACTURING DATE (MFG): NOV 22, 2026",265,365);
    g.fillText("EXPIRY DATE (USE BY): DEC 22, 2026",265,391);
    g.font="bold 23px Arial";g.fillText("SHARP CHEDDAR CHEESE",270,540);
-   g.font="15px Arial";g.fillText("NUTRITION FACTS",270,680);
+   g.font="15px Arial";
+   g.fillText("SLICED • NATURAL AGED CHEDDAR",290,565);
+   g.fillText("NET WT. 8 OZ (226g)",334,605);
+   g.fillText("KEEP REFRIGERATED • RESEALABLE PACK",265,638);
+   g.fillText("NUTRITION FACTS",270,680);
+   g.fillText("CONTAINS: MILK.",270,728);
    g.fillText("INGREDIENTS: Milk, Salt, Enzymes.",270,705);
    return c.toDataURL("image/jpeg",.82).split(",")[1];
  });

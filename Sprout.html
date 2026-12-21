@@ -354,7 +354,9 @@ function productFromLabel(lines) {
   }
   if (candidates.size > 1) candidates.delete("milk");
   for (const key of candidates.keys()) {
-    if ([...candidates.keys()].some(other => other !== key && other.endsWith(" "+key))) candidates.delete(key);
+    // A subtitle can repeat just the variety ("aged cheddar" under
+    // "sharp cheddar cheese"). Keep the more specific food phrase.
+    if ([...candidates.keys()].some(other => other !== key && (" "+other+" ").includes(" "+key+" "))) candidates.delete(key);
   }
   if (candidates.size !== 1) return { name: "" };
   const [[, {name, kind}]] = candidates;
@@ -661,6 +663,11 @@ function analyseReads(reads) {
     if(/\b(ingredients?|contains|nutrition|serving|storage|date|allergy|protein|sugar|salt|flavour|energy|calories|see|pack|use|best|store|keep|made|refrigerate|category)\b/i.test(t))continue;
     const candidate=productFromLabel([t]);
     if(candidate.name && !/^(milk|cream|oil|egg)$/i.test(candidate.name)) {
+      const main = product.name.toLowerCase();
+      const heading = candidate.name.toLowerCase();
+      if (main !== heading && (" "+main+" ").includes(" "+heading+" ")) continue;
+      if (main.includes(" ") && known({product}) && !known({product:candidate}) &&
+          main.split(" ").some(word=>word.length>3 && heading.split(" ").includes(word))) continue;
       product=candidate;break;
     }
   }

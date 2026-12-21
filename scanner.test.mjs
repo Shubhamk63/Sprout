@@ -88,4 +88,20 @@ check(!single.choice && single.options.length===1 && single.options[0].exp==="20
 check(scan("M 12 2023\nE 05 2025").partial[0]==="EXP 05 2025","No invented day for partial dates");
 check(!scan("MFG 12/10/26","Ingredients: milk").product.name,"Ignore ingredients");
 check(scan("EXP 25/12/26","Use by 25 Dec 2026").options.length===1,"Deduplicate passes");
-console.log(cases.length+" stamp tests and 8 combined-read checks passed.");
+const fullLabel = [
+  "CATEGORY: DAIRY", "MANUFACTURING DATE (MFG): NOV 22, 2026",
+  "EXPIRY DATE (USE BY): DEC 22, 2026", "LOT NO: VD-4412A",
+  "VALLEY DAIRY CO.", "ORGANIC", "SHARP CHEDDAR CHEESE",
+  "SLICED • NATURAL AGED CHEDDAR", "NET WT. 8 OZ (226g)",
+  "KEEP REFRIGERATED • RESEALABLE PACK", "NUTRITION FACTS: Serving size 1 slice",
+  "INGREDIENTS: Organic Cultured", "Pasteurized Milk, Salt, Enzymes.", "CONTAINS: MILK."
+].join("\n");
+const labelRead=scan(fullLabel);
+check(labelRead.product.name==="Sharp cheddar cheese" && labelRead.product.kind==="Dairy" &&
+  labelRead.choice?.exp==="2026-12-22", "Full label includes repeated cheddar and separate milk allergy warning");
+check(analyseReads([{text:fullLabel,confidence:92,titles:["SLICED NATURAL AGED CHEDDAR","ORGANIC"]}]).product.name==="Sharp cheddar cheese","Keep main heading when an OCR region only includes the subtitle");
+check(scan("Amul Butter\nIngredients: cream from milk, Salt").product.name==="Amul butter","Butter is the product, milk is an ingredient");
+check(scan("Greek Yogurt\nINGREDIENTS: Milk").product.name==="Greek yogurt","Yogurt is the product");
+check(scan("Paneer\nMADE FROM MILK").product.name==="Paneer","Paneer is the product");
+check(!scan("CATEGORY: DAIRY\nCONTAINS: MILK.").product.name,"Do not guess milk from a dairy label");
+console.log(cases.length+" stamp tests and 14 combined-read checks passed.");
