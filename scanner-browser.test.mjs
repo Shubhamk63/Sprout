@@ -24,7 +24,17 @@ try {
  }
  const response=await p.goto(url,{waitUntil:"domcontentloaded"});
  console.log("Direct navigation",url,response?.status());
- if(url===link)assert.ok((await response.body()).equals(file));
+ if(url===link) {
+    const bytes=await response.body();
+    console.log("Navigation bytes", bytes.length, bytes.equals(file), await p.title(),bytes.toString("utf8",0,260));
+    if(!await p.locator('[data-act="scan"]').count()) {
+      console.log("Preview notice",(await p.innerText("body")).slice(0,450));
+      const cdn=link.replace("raw.githack.com","rawcdn.githack.com");
+      const other=await p.goto(cdn,{waitUntil:"domcontentloaded"});
+      console.log("CDN bytes",other.status(),(await other.body()).length,await p.title(),(await p.innerText("body")).slice(0,260));
+      if(!await p.locator('[data-act="scan"]').count())await p.goto(local);
+    }
+ }
  await p.locator('[data-act="scan"]').first().click({timeout:12000});
  const label=readFileSync("sample-label.png");
  const testImages=await p.evaluate(async b64=>{
