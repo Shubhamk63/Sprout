@@ -51,6 +51,16 @@ export async function readCompact(page,box,progress,active=()=>true,nameOnly=fal
   return result;
 }
 
+// Both prompts receive the identical crop. Share its visual features only
+// during this scan. Each prompt still generates its own answer from scratch.
+export function forOneCrop(model){
+  if(typeof model.encode_image!=="function")return model;
+  const local=Object.create(model);
+  let features;
+  local.encode_image=inputs=>features??=model.encode_image(inputs);
+  return local;
+}
+
 async function inferCompact(page,box,progress,active,nameOnly){
   const {x,y,w,h}=box;
   const canvas=document.createElement("canvas");
@@ -75,12 +85,13 @@ async function inferCompact(page,box,progress,active,nameOnly){
   pending??=loadModel(progress).catch(error=>{pending=null;throw error});
   const {model,processor,RawImage}=await pending;
   const image=RawImage.fromCanvas(canvas);
+  const local=forOneCrop(model);
   async function read(text,step){
     if(!active())throw Error("Closed");
     progress((nameOnly?"Reading food name":"Reading selected stamp")+" · "+step+"/2");
     const prompt=processor.apply_chat_template([{role:"user",content:[{type:"image"},{type:"text",text}]}],{add_generation_prompt:true});
     const inputs=await processor(prompt,[image]);
-    const output=await model.generate({...inputs,max_new_tokens:40,do_sample:false});
+    const output=await local.generate({...inputs,max_new_tokens:40,do_sample:false});
     const answer=processor.batch_decode(output.slice(null,[inputs.input_ids.dims[1],null]),{skip_special_tokens:true})[0];
     return nameOnly?answer:interpretCrop(answer);
   }

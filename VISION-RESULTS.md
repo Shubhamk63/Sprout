@@ -260,3 +260,20 @@ REUSE=1 node compact-browser.mjs ran real SmolVLM-256M-Instruct q4 with single-t
 | Different image while offline, stamp5 | 36035 | 2026-07-02 | New |
 
 The two new transcriptions matched the visible digits, with zero incorrect or missing transcriptions. Neither established an expiry type or selected a date. The repeated output is not independent evidence. No names were tested with the real model in this run. The simulated title UI test exercised mode separation, a changed crop, new upload, manual date retention and repeat-result notices. Offline startup failure and mixed-product browser regressions passed. This does not cover a browser restart, a real phone or a fresh upload from the phone camera. A new inference still takes significant time.
+
+## Sharing image features between prompts, 22 December 2026
+
+The compact reader now runs SmolVLM's vision encoder once for a given crop within a scan. It still runs both text prompts separately for eligible results. This is distinct from repeating a previous selection. Each scan gets a separate object and no image features are stored on the global model. A simulated concurrent test in vision-encoder.test.mjs checks isolation.
+
+On Linux Chromium 156 with a 390 × 844 viewport and model weights served on loopback, REUSE=1 node compact-browser.mjs returned 2026-05-12 in 35,260 ms and 2026-07-02 in 28,710 ms for the other image offline. Both transcriptions were correct with type Unknown, no date selected. The identical crop repeat reused its result immediately. Previous runs took 53,243 and 36,035 ms. These single-run measurements include varying system load and exclude downloading assets from public hosts. No physical phone was measured.
+
+For a paired comparison, run vision-speed.mjs with stamp3.png name-bread.png name-allergy.png crop-glare.png in that order, using the same local Node SmolVLM q4 setup and alternating which implementation runs first. Both prompts ran even on negatives for comparison. All eight decoded answers were unchanged and the observed count of encoder executions fell from two to one per pair. Brown Bread and the first date were read correctly, the allergy control was rejected as a name and glare still obscured the expiry. These are previously seen examples. The first original trial overlapped a build. This is a performance experiment, not additional evidence of general accuracy.
+
+Raw paired inference timings in milliseconds
+
+~~~
+{"path":"stamp3.png","original":{"ms":11387,"calls":2,"answers":[" 2026.05.12"," 2026.05.12"]},"shared":{"ms":5421,"calls":1,"answers":[" 2026.05.12"," 2026.05.12"]}}
+{"path":"name-bread.png","shared":{"ms":4274,"calls":1,"answers":[" Brown Bread"," Brown Bread"]},"original":{"ms":6831,"calls":2,"answers":[" Brown Bread"," Brown Bread"]}}
+{"path":"name-allergy.png","original":{"ms":6800,"calls":2,"answers":[" CONTAINS MILK."," Contains Milk"]},"shared":{"ms":3733,"calls":1,"answers":[" CONTAINS MILK."," Contains Milk"]}}
+{"path":"crop-glare.png","shared":{"ms":4538,"calls":1,"answers":[" EXP 25/1,2029"," EXP 25/1'2029"]},"original":{"ms":8158,"calls":2,"answers":[" EXP 25/1,2029"," EXP 25/1'2029"]}}
+~~~
