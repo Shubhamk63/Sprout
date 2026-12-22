@@ -271,12 +271,12 @@ export function showScanner({modal,edit,createWorker,dialog,esc,button,ico}) {
                 status.textContent="Name added. Check the date before saving.";
                 name.focus();
               };
-              status.textContent="Check the suggested name against the package before using it.";
+              status.textContent=result.reused?"Previous name suggestion for this selection. Check it against the package.":"Check the suggested name against the package before using it.";
             }else status.textContent="Could not verify the name. Select only the product title or type it below.";
             return;
           }
           display(result);
-          status.textContent=result.options.length?"Two readings agree. Check the date and what it means before saving.":"No matching readings. Try a sharper close-up or enter the details.";
+          status.textContent=result.reused?"Previous date suggestion for this selection. Verify the printed date and type.":result.options.length?"Two readings agree. Check the date and what it means before saving.":"No matching readings. Try a sharper close-up or enter the details.";
           if(!result.options.length && !encoded?.options.length)note.textContent=status.textContent;
         }catch(error){
           if(active()){

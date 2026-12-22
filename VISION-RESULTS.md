@@ -248,3 +248,15 @@ name-price.png 8860 [ ' MRP 30.00' ]
 name-salty.png 6871 [ ' The ingredients are salt.' ]
 name-sweet.png 6048 [ ' Milk Chocolate' ]
 ~~~
+
+## Model reuse in an open tab, 22 December 2026
+
+REUSE=1 node compact-browser.mjs ran real SmolVLM-256M-Instruct q4 with single-threaded Transformers.js 3.8.1 WASM on Linux Chromium 156 at a 390 × 844 viewport. Model files and two previously tested stamp images were supplied over loopback. The second image was decoded before the connection was disabled but had not been processed by the model in this session.
+
+| Test | Milliseconds | Digits returned | Inference |
+| --- | ---: | --- | --- |
+| First reading, stamp3 | 53243 | 2026-05-12 | New |
+| Same selection after switching offline | 0 rounded | 2026-05-12 | Reused |
+| Different image while offline, stamp5 | 36035 | 2026-07-02 | New |
+
+The two new transcriptions matched the visible digits, with zero incorrect or missing transcriptions. Neither established an expiry type or selected a date. The repeated output is not independent evidence. No names were tested with the real model in this run. The simulated title UI test exercised mode separation, a changed crop, new upload, manual date retention and repeat-result notices. Offline startup failure and mixed-product browser regressions passed. This does not cover a browser restart, a real phone or a fresh upload from the phone camera. A new inference still takes significant time.

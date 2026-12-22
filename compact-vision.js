@@ -31,7 +31,27 @@ export function confirmedTitle(first,second){
   return title && title.toLowerCase()===titleCandidate(second).toLowerCase()?title:"";
 }
 
+// Each upload and rotation creates a new source canvas. Reuse only a
+// completed, verified result for the exact same selection on that source.
+const readings=new WeakMap();
 export async function readCompact(page,box,progress,active=()=>true,nameOnly=false){
+  const key=[nameOnly,box.x,box.y,box.w,box.h].join(":");
+  const previous=readings.get(page);
+  if(previous?.has(key)){
+    progress("Reusing the previous reading");
+    return {...structuredClone(previous.get(key)),reused:true};
+  }
+  const result=await inferCompact(page,box,progress,active,nameOnly);
+  if(active() && (result.options.length || result.product.name)){
+    const items=previous||new Map();
+    if(items.size>=8)items.delete(items.keys().next().value);
+    items.set(key,structuredClone(result));
+    readings.set(page,items);
+  }
+  return result;
+}
+
+async function inferCompact(page,box,progress,active,nameOnly){
   const {x,y,w,h}=box;
   const canvas=document.createElement("canvas");
   canvas.width=canvas.height=512;

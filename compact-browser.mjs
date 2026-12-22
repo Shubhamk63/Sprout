@@ -25,6 +25,28 @@ p.on('requestfailed',r=>console.log(r.failure()?.errorText,new URL(r.url()).host
 p.on('response',r=>console.log(r.status(),new URL(r.url()).pathname.split('/').pop()));
 if(!process.env.ONLINE)await p.route('**/*',r=>r.request().url().startsWith('http://127.0.0.1:')?r.continue():r.abort());
 await p.goto('http://127.0.0.1:'+server.address().port);
+if(process.env.REUSE){
+  const assert=(await import("node:assert/strict")).default;
+  await p.evaluate(async()=>{
+    window.reader=await import("/compact-vision.js");
+    window.samples=await Promise.all(["stamp3.png","stamp5.png"].map(async f=>createImageBitmap(await (await fetch("/"+f)).blob())));
+  });
+  const scan=i=>p.evaluate(async i=>{
+    const start=performance.now();
+    const r=await window.reader.readCompact(window.samples[i],{x:16,y:16,w:480,h:480},()=>{});
+    return [Math.round(performance.now()-start),r.options[0]?.exp,r.choice,!!r.reused];
+  },i);
+  const cold=await scan(0);
+  console.log("Initial",cold);
+  assert.deepEqual(cold.slice(1),["2026-05-12",null,false]);
+  await p.context().setOffline(true);
+  const repeat=await scan(0);
+  console.log("Same region offline",repeat);
+  assert.deepEqual(repeat.slice(1),["2026-05-12",null,true]);
+  const fresh=await scan(1);
+  console.log("Different image offline",fresh);
+  assert.deepEqual(fresh.slice(1),["2026-07-02",null,false]);
+}
 for(const f of process.argv.slice(2)){
  console.log(f,await p.evaluate(async f=>{
  const {readCompact}=await import('/compact-vision.js');

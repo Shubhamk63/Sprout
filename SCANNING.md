@@ -31,3 +31,9 @@ The basic scanner works offline in the standalone download. The second reader ne
 ## Verification
 
 Run `npm run test:scanner` for date parsing and reconciliation. For browser tests run `npm ci`, `npx playwright install chromium` and `node scanner-browser.test.mjs`. The workflow also checks public package examples when available. The 13 image variations come from one controlled milk label. The cheddar layout is a simulated fixture. These are regression checks, not an accuracy estimate across different products.
+
+## Repeating a scan
+
+The Local label VLM can reuse a previous verified suggestion for an unchanged selection in the current scanner session. It reports when this happens. The scanner keeps up to eight successful results in memory for the current source image. It keeps name and date results separate. Changing the selection, rotating or uploading a photo again requires a new reading. A missing result can be retried.
+
+If you lose connectivity after the model has loaded, keep the tab open. An already loaded model can still process photos. A page refresh, closing the tab or the browser reclaiming memory may require another download. Signing in, cloud sync and notification delivery have separate connectivity requirements.
