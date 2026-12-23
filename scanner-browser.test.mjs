@@ -8,7 +8,8 @@ try {
  const p=await browser.newPage({viewport:{width:390,height:844}});
  p.setDefaultTimeout(80000);
  p.on("pageerror",err=>console.error("page error",err.message.slice(0,170)));
- const local=new URL("Sprout.html",import.meta.url).href;
+ const local='http://localhost/';
+ await p.route(local,route=>route.fulfill({body:file,contentType:'text/html'}));
  p.on("console",m=>{if(m.type()==="warning"||m.type()==="error")console.log("Warning",m.text().slice(0,180));});
  await p.goto(local);
  await p.locator('[data-act="scan"]').first().click({timeout:12000});

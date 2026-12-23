@@ -398,6 +398,21 @@ export function mergeResults(first,extra) {
     product:extra.product.name?extra.product:(extra.lines.length>5 && !extra.lines.some(line=>line.toLowerCase().includes(first.product.name.toLowerCase()))?{name:""}:first.product)};
 }
 
+// Tesseract's page text includes guesses made on decoration and photographs.
+// Keep complete lines only when their word-weighted confidence is credible.
+// Never repair digits here: an uncertain date must remain uncertain.
+export function readableText(data) {
+  if(!data.blocks?.length)return data.text||"";
+  const lines=data.blocks.flatMap(b=>(b.paragraphs||[]).flatMap(p=>p.lines||[]));
+  if(!lines.length)return data.text||"";
+  return lines.filter(line=>{
+    const words=(line.words||[]).filter(w=>/[\p{L}\p{N}]/u.test(w.text||""));
+    const count=words.reduce((n,w)=>n+w.text.length,0);
+    const confidence=count?words.reduce((n,w)=>n+w.confidence*w.text.length,0)/count:line.confidence;
+    return confidence>=45 && (line.text?.match(/[\p{L}\p{N}]/gu)||[]).length>=2;
+  }).map(line=>line.text.trim()).join("\n");
+}
+
 export function analyseReads(reads) {
   const passes=reads.map(data=>{
     const lines=data.text.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
@@ -426,7 +441,7 @@ export function analyseReads(reads) {
     }
   }
   const lines=[...new Set(passes.flatMap(p=>p.lines))];
-  return {product,lines,...resolveDates(passes)};
+  return {product,lines,nameNeedsCheck:!!product.name && !known({product}),...resolveDates(passes)};
 }
 
 
@@ -474,14 +489,14 @@ async function recoverDigits(worker,page,box,blocks,scale,reads) {
   }
 }
 
-export async function readLabel(worker,page,rect,progress=()=>{},onPartial=()=>{}) {
+export async function readLabel(worker,page,rect,progress=()=>{},onPartial=()=>{},options={}) {
   const box=rect || {x:0,y:0,w:page.width,h:page.height};
   const {canvas,scale}=prepare(page,box,!!rect);
   const reads=[];
   const pass=async(input,mode,blocks=false)=>{
     await worker.setParameters({tessedit_pageseg_mode:String(mode),user_defined_dpi:"300"});
-    const {data}=await worker.recognize(input,{}, {text:true,blocks});
-    reads.push({text:data.text||"",confidence:data.confidence,dateOnly:input!==canvas});
+    const {data}=await worker.recognize(input,{}, {text:true,blocks:true});
+    reads.push({text:readableText(data),confidence:data.confidence,dateOnly:input!==canvas});
     onPartial(analyseReads(reads));
     return data;
   };
@@ -489,6 +504,10 @@ export async function readLabel(worker,page,rect,progress=()=>{},onPartial=()=>{
   const first=await pass(canvas,rect?(box.w>box.h*4?7:6):3,!rect);
   let result=analyseReads(reads);
   if(result.choice && first.confidence>=82 && (rect || result.product.name))return result;
+  // A scene photo is a poor fit for the document reader. Hand it to the
+  // text-region detector instead of spending three more passes on texture.
+  if(!rect && options.sceneFallback && first.confidence<35 && !result.choice)
+    return {...result,lowContrast:true,sceneFallback:true};
   try {
     const band=!rect && !result.choice && dateBand(first.blocks,scale,page);
     if(band) {

@@ -20,8 +20,7 @@ export function showScanner({modal,edit,createWorker,dialog,esc,button,ico}) {
       <div class="stamp-controls">
         <button type="button" class="link" id="turn-stamp">Rotate 90°</button>
         <button type="button" class="link" id="clear-stamp">Clear box</button>
-        <button type="button" class="btn secondary" id="scan-stamp">Rescan photo</button>
-        <button type="button" class="btn secondary" id="scan-title" hidden>Read food name</button>
+        <button type="button" class="btn secondary" id="scan-stamp">Scan selected area</button>
         <button type="button" class="btn secondary" id="deep-scan" hidden>Deep scan</button>
       </div>
     </section>
@@ -36,7 +35,7 @@ export function showScanner({modal,edit,createWorker,dialog,esc,button,ico}) {
       <label>Confirm product name<input id="scan-name" maxlength="60" list="scan-names" placeholder="Enter the name on the pack"></label>
       <datalist id="scan-names"></datalist>
       ${button("review","Review item","check")}
-      <details><summary>Text read from this photo</summary><pre></pre></details>
+      <details open><summary>Text read from this photo — verify against the label</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:240px;overflow:auto"></pre></details>
     </div>
     ${button("add","Enter manually","pencil","link")}
   </section>`,true);
@@ -46,7 +45,7 @@ export function showScanner({modal,edit,createWorker,dialog,esc,button,ico}) {
   const retry=$("#scan-stamp"),turn=$("#turn-stamp"),clear=$("#clear-stamp"),review=$('[data-act="review"]');
   const note=$("#stamp-note"),text=results.querySelector("pre"),names=$("#scan-names");
   const codeFile=$("#barcode-file"),deep=$("#deep-scan"),check=$("#second-reader");
-  const mode=$("#reader-mode"),readTitle=$("#scan-title"),accept=$("#accept-title");
+  const mode=$("#reader-mode"),accept=$("#accept-title");
   function resetTitle(){accept.hidden=true;accept.onclick=null;accept.textContent="";}
   name.oninput=resetTitle;
   let userSelected=false;
@@ -87,8 +86,7 @@ export function showScanner({modal,edit,createWorker,dialog,esc,button,ico}) {
       ctx.strokeStyle="#ffcd58";ctx.lineWidth=3*page.width/preview.clientWidth;
       ctx.strokeRect(x,y,w,h);
     }
-    readTitle.hidden=mode.value!=="compact" || !selection;
-    retry.textContent=selection?(mode.value==="compact"?"Read date":"Scan selection"):"Rescan photo";
+    retry.textContent=selection?(mode.value==="compact"?"Scan selected area":"Scan selection"):"Rescan photo";
     retry.hidden=mode.value==="compact" && !selection;
     clear.disabled=!selection || busy;
   }
@@ -180,7 +178,7 @@ export function showScanner({modal,edit,createWorker,dialog,esc,button,ico}) {
   };
   function lock(on) {
     busy=on;
-    for(const el of [readTitle,accept,mode,input,codeFile,retry,turn,review,date,type,...choices.children,name,deep,check])el.disabled=on;
+    for(const el of [accept,mode,input,codeFile,retry,turn,review,date,type,...choices.children,name,deep,check])el.disabled=on;
     clear.disabled=on||!selection;
     preview.style.touchAction=on?"auto":"none";
     results.setAttribute("aria-busy",String(on));
@@ -194,11 +192,11 @@ export function showScanner({modal,edit,createWorker,dialog,esc,button,ico}) {
     let stopped=false,readerMessage="";
     const announce=msg=>{if(!stopped && active())status.textContent=msg+"…";};
     async function secondPass() {
-      let limit;
+      let limit,expired=false;
       try {
         const extra=await Promise.race([
-          readNeural(page,selection,announce,()=>stopped||!active()),
-          new Promise((_,reject)=>{limit=setTimeout(()=>reject(Error("Second reader timed out")),neuralOnly?48000:24000);})
+          readNeural(page,selection,msg=>{if(!expired)announce(msg);},()=>expired||stopped||!active()),
+          new Promise((_,reject)=>{limit=setTimeout(()=>{expired=true;reject(Error("Second reader timed out"));},neuralOnly?48000:24000);})
         ]);
         if(!extra)return null;
         readerMessage=extra.text?"Deep scan complete. Check the printed digits.":"Deep scan found no clear lines. Try a closer photo.";
@@ -241,11 +239,15 @@ export function showScanner({modal,edit,createWorker,dialog,esc,button,ico}) {
       }
       if(mode.value==="compact"){
         if(!selection){
-          display(encoded||{product:{},lines:[],options:[],partial:[]});
-          status.textContent=encoded?.options.length?encoded.message:"Select the product title or date, then choose what to read.";
-          if(!encoded?.options.length)note.textContent="First scan downloads about 290 MB. You can also enter the details below.";
-          return;
+          // A normal upload should scan immediately. The local VLM needs a
+          // crop, so fall through to the proven full-photo OCR pipeline.
+          mode.value="ocr";
+          describeMode();
+          status.textContent="Reading the full photo…";
         }
+        if(mode.value!=="compact"){
+          // Continue into the full-photo reader below.
+        } else {
         const skip=$("#skip-model");
         skip.hidden=false;
         let timeout;
@@ -285,6 +287,7 @@ export function showScanner({modal,edit,createWorker,dialog,esc,button,ico}) {
           }
         }finally{clearTimeout(timeout);skip.hidden=true;skip.onclick=null;}
         return;
+        }
       }
       if(mode.value==="vision"){
         let result;
@@ -330,14 +333,18 @@ export function showScanner({modal,edit,createWorker,dialog,esc,button,ico}) {
         pending.then(late=>late.terminate()).catch(()=>{});throw err;
       });
       stage="ocr";
-      let result=await Promise.race([readLabel(worker,page,selection,s=>{phase=s;status.textContent=s+"…";},r=>{partialResult=r;}),failure]);
+      let result=await Promise.race([readLabel(worker,page,selection,s=>{phase=s;status.textContent=s+"…";},r=>{partialResult=r;},{sceneFallback:check.checked}),failure]);
       if(!active())return;
       clearTimeout(timer);
-      if(check.checked && (!result.choice || !result.product.name || result.dark || result.lowContrast)){
-        await worker.terminate();worker=null;
+      if(check.checked && (!result.choice || !result.product.name || result.nameNeedsCheck || result.dark || result.lowContrast)){
+        if(!result.sceneFallback){await worker.terminate();worker=null;}
         const extra=await secondPass();
         if(!active())return;
-        result=mergeResults(result,extra);
+        if(!extra && result.sceneFallback){
+          timer=setTimeout(()=>rejectScan(new Error("timeout")),75000);
+          result=await Promise.race([readLabel(worker,page,selection,announce,r=>{partialResult=r;}),failure]);
+          clearTimeout(timer);
+        }else result=mergeResults(result,extra);
       }
       if(!file && !result.options.length && date.value) {
         status.textContent="No clearer date found. Your previous date is still shown for review.";
@@ -375,7 +382,6 @@ export function showScanner({modal,edit,createWorker,dialog,esc,button,ico}) {
   }
   codeFile.onchange=()=>{const file=codeFile.files[0];codeFile.value="";if(file)run(file,false,true);};
   input.onchange=()=>{const file=input.files[0];input.value="";if(file)run(file);};
-  readTitle.onclick=()=>run(null,false,false,true);
   retry.onclick=()=>run();
   deep.onclick=()=>run(null,true);
 }
