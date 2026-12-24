@@ -131,7 +131,6 @@ export function showScanner({modal,edit,createWorker,dialog,esc,button,ico}) {
       const product=result.product;
       result={...mergeResults(result,encoded),product};
     }
-    if(mode.value!=="ocr" && result!==encoded)result.choice=null;
     const {lines,options,choice,partial}=result;
     if(result.product.name && (!name.value || (!selection && initialName===name.value))) {
       product=result.product;
@@ -168,7 +167,11 @@ export function showScanner({modal,edit,createWorker,dialog,esc,button,ico}) {
     // An unlabelled but unambiguous date is shown for confirmation. Sprout
     // still blocks saving until the person assigns its meaning.
     const safeUnknown=options.length===1 && options[0].type==="Unknown" && !options[0].ambiguous ? options[0] : null;
-    if(!manualDate)selectDate(choice||safeUnknown);
+    // VLM readers deliberately leave `choice` empty to prevent hallucinated
+    // dates. Once two reads agree, a single unambiguous result is safe to
+    // place in the form while still requiring the user to review it.
+    const verifiedChoice=result.verified && options.length===1 && !options[0].ambiguous ? options[0] : null;
+    if(!manualDate)selectDate(choice||verifiedChoice||safeUnknown);
     else note.textContent="Your date was kept. Select a result above the date field to change it.";
     date.oninput=type.onchange=()=>{
       manualDate=true;

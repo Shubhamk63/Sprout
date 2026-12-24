@@ -32,7 +32,7 @@ export function hasContrast(rgba){
 export function verifiedDates(initial,second){
   const options=initial.options.filter(hit=>second.options.some(other=>
     other.type===hit.type && other.exp===hit.exp));
-  return {...initial,options,choice:null};
+  return {...initial,options,choice:null,verified:options.length>0};
 }
 
 // A manually isolated stamp may omit its caption. Only allow a standalone
