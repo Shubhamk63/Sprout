@@ -44,3 +44,23 @@ For these three uploads: names 2 correct / 0 incorrect auto-filled / 1 abstentio
 ## Limits
 
 The English readers do not establish multilingual accuracy. Severe blur, glare covering text, tiny print, missing dates, and curved packaging can still fail. Confidence values are model scores, not calibrated probabilities. A low-confidence correct line can be omitted. Arbitrary brands may require manual naming. This sample is too small and reused to support an accuracy percentage. Real Android/iOS performance, broad held-out packaging accuracy, and all lighting conditions remain unverified.
+
+## Optional barcode identity update
+
+The new opt-in Open Food Facts lookup supplements text reading. It sends only a validated GTIN to a fixed public API, omits credentials and referrer, checks the returned product identity, and times out after five seconds. It never imports expiry or manufacturing dates from catalog records. It is off by default and retains local scanning when disabled or unavailable. Multiple different product codes remain blocked from automatic association.
+
+Actual integration checks using Chromium 156 with a 390 × 844 viewport:
+
+- Generated EAN-13 image for published code 3017620422003 decoded through the real barcode reader and returned “Nutella” from the live public catalog. Recent runs took 1.04–2.48 seconds; these are desktop timings, not phone benchmarks.
+- A synthetic combined label with the same barcode, “CHOCOLATE SPREAD,” a manufacturing date, and “USE BY: 22 DEC 2026” returned catalog name “Nutella” and locally recognized expiry 2026-12-22. This is actual decoding, OCR and API access, but the package fixture is generated.
+- With lookup disabled, no catalog requests were made. With the network blocked, a new scan did not reuse the previous name or date. Network blocking is a simulated failure test.
+- Ordinary synthetic milk and cheddar uploads still produced correct names and dates after integration.
+- `product-catalog.test.mjs` checks fixture responses, code mismatches, invalid codes, no expiry import, offline errors, cancellation, timeout and request privacy. `package-code.test.mjs` retains its 11 mixed-code checks.
+
+The catalog may have missing, outdated or incorrect community records. The suggested name needs manual confirmation. It cannot rescue an unreadable or absent barcode, nor determine a particular batch's expiry.
+
+## Resolution experiment (not shipped)
+
+`resolution-benchmark.mjs` ran actual PP-OCRv3 inference at 960 and 1280 detector pixels on six previously used public package photos. Raw outputs are in `validation/resolution-results.jsonl`; use `elapsed` for total milliseconds (the old `ms:0` field is not a duration). The first reading includes model loading, so timings are not directly comparable as a speed benchmark.
+
+Both settings recovered these date strings: 2025.12.11, 2026.05.12, 2022.02.14, 2026.07.02, 2027.06.26 and the ambiguous 08/07/2016. Larger resolution did not resolve the incomplete product names and sometimes added noise. The default remains 960. These reused photos are not held-out evidence; this experiment measures raw text extraction, not correct expiry classification, multilingual accuracy or VLM performance.

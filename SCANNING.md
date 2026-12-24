@@ -3,8 +3,9 @@
 Sign in to the hosted app and choose **Scan label**. For the current source build run npm ci and npm run build. Older standalone downloads can have a different scanner.
 
 - **On-device vision model** uses an installed multimodal browser model when available. It can suggest a product name and labeled date.
-- **Local label VLM** is the default when the browser model is unavailable. Draw a box around the product title, tap **Read food name**, and check the suggestion before selecting **Use name**. Draw a separate box around the printed date and its caption, then tap **Read date**. You can also type either field. Use Wi-Fi for the first scan (about 290 MB). Switching to manual entry can leave the download running.
+- **Local label VLM** is an experimental on-device option for selected areas. Ordinary full-photo uploads automatically use the printed-text pipeline when browser vision is unavailable. The VLM can require about 290 MB on first use; model agreement does not guarantee a correct reading.
 - **Read barcode only** checks for a GS1 date without a model download. Most shop barcodes only identify the product. Sprout does not open links found in codes.
+- **Look up the product name from its barcode** is an optional checkbox, off by default. Enable it before choosing a photo. A valid barcode number is sent to the free Open Food Facts catalog; the photo, recognized text, account information and dates are not sent. A matching catalog record can supply the name even when the printed title is difficult to read. Check that it matches your package. Catalog data is attributed to Open Food Facts under ODbL. Unknown products, offline access and requests taking longer than five seconds fall back to printed text or manual entry. Catalogs cannot supply the expiry of your particular batch.
 - **Printed text (OCR)** is a separate option for product names and stamps. The notes below describe this option in the standalone demo.
 
 A stamp without a caption may be a production date. Check the date type and every digit on the package before saving. Two model readings can agree and still be wrong. Retake photos when digits are hidden. Photos are processed locally. The model hosts receive download requests.
@@ -30,7 +31,7 @@ The basic scanner works offline in the standalone download. The second reader ne
 
 ## Verification
 
-Run `npm run test:scanner` for date parsing and reconciliation. For browser tests run `npm ci`, `npx playwright install chromium` and `node scanner-browser.test.mjs`. The workflow also checks public package examples when available. The 13 image variations come from one controlled milk label. The cheddar layout is a simulated fixture. These are regression checks, not an accuracy estimate across different products.
+Run `node scanner.test.mjs` for date parsing and reconciliation. For browser tests run `npm ci`, `npx playwright install chromium` and `node scanner-browser.test.mjs`. Set `CHROME` to an installed Chromium executable when needed. The workflow also checks public package examples when available. The 13 image variations come from one controlled milk label. The cheddar layout is a simulated fixture. These are regression checks, not an accuracy estimate across different products. `node product-catalog.test.mjs` checks simulated catalog responses. `node catalog-browser.test.mjs` decodes a generated barcode image and calls the live public catalog, then simulates a network failure. See `SCANNER-VALIDATION.md` for results and limitations.
 
 ## Repeating a scan
 

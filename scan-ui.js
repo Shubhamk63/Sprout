@@ -1,12 +1,15 @@
 import {readCompact} from "./compact-vision.js";
 import {visionRead,visionAvailable} from "./vision.js";
 import {readPackageCode} from "./package-code.js";
+import {lookupProduct} from "./product-catalog.js";
 import { readNeural } from "./neural-reader.js";
 import { openPhoto, rotatePhoto, readLabel, analyseReads, mergeResults } from "./scanner.js";
 
 export function showScanner({modal,edit,createWorker,dialog,esc,button,ico}) {
   modal("Scan a label",`<section class="label-reader">
     <p>Include the date and its label. Photos stay on your device.</p>
+    <label style="display:flex;align-items:center;gap:10px"><input id="catalog-lookup" type="checkbox" style="width:18px;height:18px">Look up the product name from its barcode</label>
+    <small>Optional: sends only the barcode number to <a href="https://world.openfoodfacts.org" target="_blank" rel="noopener noreferrer">Open Food Facts</a> (ODbL data). Public catalog names need confirmation; expiry dates still come from your package.</small>
     <label>Photo reader<select id="reader-mode"><option value="vision">On-device vision model</option><option value="compact">Local label VLM (beta, ~290 MB)</option><option value="ocr">Printed text (OCR)</option></select></label>
     <small id="reader-help">Checking on-device vision support…</small>
     <div id="ocr-settings" hidden><label style="display:flex;align-items:center;gap:10px;margin-top:12px"><input type="checkbox" id="second-reader" style="width:18px;height:18px;accent-color:var(--green)" checked>Double-check difficult labels</label>
@@ -33,6 +36,7 @@ export function showScanner({modal,edit,createWorker,dialog,esc,button,ico}) {
       <div class="pair"><label>Printed date<input id="stamp-date" type="date"></label>
       <label>Date type<select id="stamp-type"><option>Unknown</option><option>Use-by</option><option>Best-before</option><option>Personal reminder</option></select></label></div>
       <label>Confirm product name<input id="scan-name" maxlength="60" list="scan-names" placeholder="Enter the name on the pack"></label>
+      <small id="catalog-status" role="status"></small>
       <datalist id="scan-names"></datalist>
       ${button("review","Review item","check")}
       <details open><summary>Text read from this photo — verify against the label</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:240px;overflow:auto"></pre></details>
@@ -46,6 +50,8 @@ export function showScanner({modal,edit,createWorker,dialog,esc,button,ico}) {
   const note=$("#stamp-note"),text=results.querySelector("pre"),names=$("#scan-names");
   const codeFile=$("#barcode-file"),deep=$("#deep-scan"),check=$("#second-reader");
   const mode=$("#reader-mode"),accept=$("#accept-title");
+  const catalog=$("#catalog-lookup"),catalogStatus=$("#catalog-status");
+  let catalogName='',catalogAbort;
   function resetTitle(){accept.hidden=true;accept.onclick=null;accept.textContent="";}
   name.oninput=resetTitle;
   let userSelected=false;
@@ -68,7 +74,7 @@ export function showScanner({modal,edit,createWorker,dialog,esc,button,ico}) {
     describeMode();
   });
   const watcher=new MutationObserver(()=>{
-    if(!active()) {watcher.disconnect();cancel?.();page=null;}
+    if(!active()) {watcher.disconnect();catalogAbort?.abort();cancel?.();page=null;}
   });
   watcher.observe(dialog,{attributes:true,attributeFilter:["open"],childList:true});
   const human=iso=>new Date(iso+"T12:00:00").toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"});
@@ -120,6 +126,7 @@ export function showScanner({modal,edit,createWorker,dialog,esc,button,ico}) {
     if(hit)note.textContent=human(hit.exp)+" · "+hit.type+". Verify this against the package.";
   }
   function display(result) {
+    if(catalogName)result={...result,product:{name:catalogName}};
     if(encoded?.options.length && result!==encoded){
       const product=result.product;
       result={...mergeResults(result,encoded),product};
@@ -178,7 +185,7 @@ export function showScanner({modal,edit,createWorker,dialog,esc,button,ico}) {
   };
   function lock(on) {
     busy=on;
-    for(const el of [accept,mode,input,codeFile,retry,turn,review,date,type,...choices.children,name,deep,check])el.disabled=on;
+    for(const el of [accept,mode,input,codeFile,retry,turn,review,date,type,...choices.children,name,deep,check,catalog])el.disabled=on;
     clear.disabled=on||!selection;
     preview.style.touchAction=on?"auto":"none";
     results.setAttribute("aria-busy",String(on));
@@ -209,6 +216,7 @@ export function showScanner({modal,edit,createWorker,dialog,esc,button,ico}) {
     }
     try {
       if(file) {
+        catalogAbort?.abort();catalogName='';catalogStatus.textContent='';
         encoded=selection=start=page=null;
         tools.hidden=results.hidden=true;
         name.value=initialName="";product={};unclassified=manualDate=false;date.value="";type.value="Unknown";
@@ -220,6 +228,17 @@ export function showScanner({modal,edit,createWorker,dialog,esc,button,ico}) {
         try {encoded=await readPackageCode(page);}
         catch {encoded={product:{},lines:[],partial:[],options:[],message:"Barcode reader unavailable. Try the printed date."};}
         if(!active())return;
+        if(catalog.checked && encoded.gtin && !encoded.multiple){
+          status.textContent="Looking up the barcode name…";
+          catalogAbort=new AbortController();
+          const found=await lookupProduct(encoded.gtin,{signal:catalogAbort.signal});
+          if(!active())return;
+          if(found){
+            catalogName=found.name;
+            encoded.product={name:found.name};
+            catalogStatus.textContent='Name from Open Food Facts for barcode '+encoded.gtin+'. Confirm that it matches this package.';
+          }else catalogStatus.textContent='No catalog name available. Reading the printed label instead.';
+        }
         if(barcodeOnly && !encoded?.multiple){
           display(encoded);
           status.textContent=encoded.message;

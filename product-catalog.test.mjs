@@ -1,0 +1,27 @@
+import assert from 'node:assert/strict';
+import {catalogProduct,lookupProduct,validProductCode} from './product-catalog.js';
+const gtin='03017620422003';
+const good={code:'3017620422003',status:1,product:{code:'3017620422003',product_name:'Nutella',expiration_date:'2029-01-01'}};
+assert.ok(validProductCode(gtin));
+assert.equal(validProductCode('3017620422004'),false);
+assert.equal(validProductCode('https://evil.example'),false);
+assert.deepEqual(catalogProduct(good,gtin),{name:'Nutella',source:'Open Food Facts',code:gtin});
+assert.equal(catalogProduct({...good,code:'4006381333931'},gtin),null);
+assert.equal(catalogProduct({...good,product:{...good.product,code:'4006381333931'}},gtin),null);
+assert.equal(catalogProduct({...good,status:0},gtin),null);
+assert.equal(catalogProduct({...good,product:{...good.product,product_name:'x'.repeat(61)}},gtin),null);
+let requests=0;
+const fetcher=async(url,options)=>{
+ requests++;assert.ok(url.startsWith('https://world.openfoodfacts.org/api/v2/product/'+gtin));
+ assert.equal(options.credentials,'omit');assert.equal(options.referrerPolicy,'no-referrer');
+ assert.equal(options.body,undefined);
+ return {ok:true,json:async()=>good};
+};
+assert.equal((await lookupProduct(gtin,{fetcher})).name,'Nutella');
+assert.equal(await lookupProduct('bad',{fetcher}),null);assert.equal(requests,1);
+assert.equal(await lookupProduct(gtin,{fetcher:async()=>{throw Error('offline')}}),null);
+const cancelled=new AbortController();cancelled.abort();
+assert.equal(await lookupProduct(gtin,{signal:cancelled.signal,fetcher}),null);assert.equal(requests,1);
+const waitForAbort=(_,options)=>new Promise((resolve,reject)=>options.signal.addEventListener('abort',()=>reject(Error('aborted'))));
+assert.equal(await lookupProduct(gtin,{fetcher:waitForAbort,timeout:5}),null);
+console.log('Catalog validation, identity mismatch, privacy, offline, cancellation and timeout checks passed. Responses are fixtures.');

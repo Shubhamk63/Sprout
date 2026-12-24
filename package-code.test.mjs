@@ -9,7 +9,7 @@ for(const pair of [[expiry,other],[other,expiry],[expiry,ean],[expiry,link],[lin
   assert.deepEqual(inspectCodes(pair),{multiple:true,options:[]});
 }
 assert.equal(inspectCodes([ean,other,link]).options.length,1);
-assert.deepEqual(inspectCodes([ean,other]),{multiple:false,options:[]});
+assert.deepEqual(inspectCodes([ean,other]),{multiple:false,options:[],gtin:'04006381333931'});
 assert.equal(inspectCodes([expiry,expiry]).options.length,1);
 assert.equal(inspectCodes([expiry,{...ean,isValid:false}]).options.length,1);
 assert.equal(inspectCodes([expiry,gs('(01)09506000134352(17)261223')]).options.length,2);

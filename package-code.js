@@ -41,7 +41,7 @@ export function inspectCodes(symbols){
       found.set(exp+type,{exp,type,evidence:"GS1 "+format+" ("+id+") "+value,ambiguous:false});
     }
   }
-  return {multiple:false,options:[...found.values()]};
+  return {multiple:false,options:[...found.values()],gtin:[...ids][0]||''};
 }
 export async function readPackageCode(page){
   const scale=Math.min(1,2200/Math.max(page.width,page.height));
@@ -51,10 +51,10 @@ export async function readPackageCode(page){
   const ctx=c.getContext("2d");
   ctx.drawImage(page,0,0,c.width,c.height);
   const symbols=await decodeSymbols(ctx.getImageData(0,0,c.width,c.height));
-  const {multiple,options}=inspectCodes(symbols);
+  const {multiple,options,gtin}=inspectCodes(symbols);
   if(multiple)return {multiple,options,choice:null,partial:[],lines:[],product:{name:""},
     message:"Different product codes detected. Upload a photo of just one product or enter its details manually."};
-  return {options,choice:options.length===1?options[0]:null,partial:[],lines:options.map(x=>x.evidence),
+  return {gtin,options,choice:options.length===1?options[0]:null,partial:[],lines:options.map(x=>x.evidence),
     product:{name:""},message:options.length?"Date found in the GS1 code. Verify it against the package.":
       symbols.length?"Code detected without a readable GS1 expiry or best-before date. Choose a photo of the printed date.":
       "No code detected. Include the whole barcode and its white border, or scan the printed date."};

@@ -1,0 +1,55 @@
+import {chromium} from 'playwright';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const b=await chromium.launch({executablePath:process.env.CHROME||'/usr/bin/chromium'});
+try{
+ const p=await b.newPage({viewport:{width:390,height:844}});
+ p.setDefaultTimeout(30000);
+ await p.route('http://localhost/',r=>r.fulfill({path:'Sprout.html',contentType:'text/html'}));
+ let requests=0;
+ p.on('request',r=>{if(r.url().includes('world.openfoodfacts.org'))requests++;});
+ await p.goto('http://localhost/');
+ await p.locator('[data-act="scan"]').first().click();
+ const upload=async file=>{
+  await p.setInputFiles('#barcode-file',file);
+  await p.waitForFunction(()=>!document.querySelector('#file').disabled);
+ };
+ const image='test-fixtures/barcode-3017620422003.png';
+ await upload(image);
+ assert.equal(requests,0,'Opt-in is required');
+ assert.equal(await p.inputValue('#scan-name'),'');
+ await p.check('#catalog-lookup');
+ const start=Date.now();
+ await upload(image);
+ assert.equal(requests,1);
+ assert.equal(await p.inputValue('#scan-name'),'Nutella');
+ assert.equal(await p.inputValue('#stamp-date'),'','Catalog never supplies expiry');
+ assert.match(await p.textContent('#catalog-status'),/Open Food Facts/);
+ console.log(JSON.stringify({case:'real barcode decoder + live public catalog',name:await p.inputValue('#scan-name'),date:await p.inputValue('#stamp-date'),ms:Date.now()-start}));
+ const combined=await p.evaluate(async base64=>{
+  const barcode=new Image();barcode.src='data:image/png;base64,'+base64;await barcode.decode();
+  const c=document.createElement('canvas');c.width=1100;c.height=800;
+  const g=c.getContext('2d');g.fillStyle='white';g.fillRect(0,0,c.width,c.height);
+  g.fillStyle='black';g.font='bold 50px Arial';
+  ['CHOCOLATE SPREAD','MFG: 01 JAN 2026','USE BY: 22 DEC 2026','Ingredients: milk, sugar'].forEach((t,i)=>g.fillText(t,40,75+i*75));
+  g.drawImage(barcode,40,370);
+  return c.toDataURL('image/png').split(',')[1];
+ },readFileSync(image).toString('base64'));
+ await p.selectOption('#reader-mode','ocr');
+ await p.setInputFiles('#file',{name:'combined-label.png',mimeType:'image/png',buffer:Buffer.from(combined,'base64')});
+ await p.waitForFunction(()=>!document.querySelector('#file').disabled);
+ assert.equal(await p.inputValue('#scan-name'),'Nutella','Printed generic description must not erase catalog identity');
+ assert.equal(await p.inputValue('#stamp-date'),'2026-12-22');
+ console.log('Combined synthetic package: live catalog name + actual OCR expiry passed.');
+ await p.locator('[data-act="review"]').click();
+ assert.equal(await p.inputValue('#edit [name="name"]'),'Nutella');
+ await p.locator('[data-act="close"]').first().click();
+ await p.locator('[data-act="scan"]').first().click();
+ await p.check('#catalog-lookup');
+ await p.route('https://world.openfoodfacts.org/**',r=>r.abort());
+ await upload(image);
+ assert.equal(await p.inputValue('#scan-name'),'','Offline does not reuse old name');
+ assert.equal(await p.inputValue('#stamp-date'),'');
+ assert.match(await p.textContent('#catalog-status'),/No catalog name/);
+ console.log('Blocked-network fallback and no stale values passed (simulated network failure).');
+}finally{await b.close()}
