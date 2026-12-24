@@ -1,0 +1,10 @@
+import {readFile,writeFile} from 'node:fs/promises';
+const p=JSON.parse(await readFile('/workspace/scratch/real-50-results.json'));
+const hasDate=r=>/\b20\d{2}[./-]\d{1,2}[./-]\d{1,2}\b/.test(r.text)||/\b\d{1,2}[./-]\d{1,2}[./-]20\d{2}\b/.test(r.text);
+const fields=p.rows.filter(r=>r.date).length;
+const textDates=p.rows.filter(hasDate).length;
+const names=p.rows.filter(r=>r.name).length;
+const avg=Math.round(p.rows.reduce((s,r)=>s+r.ms,0)/p.rows.length);
+const report={samples:p.rows.length,fieldDateCount:fields,rawDateCount:textDates,nameCount:names,abstainedDate:p.rows.length-fields,abstainedName:p.rows.length-names,averageMs:avg,rows:p.rows};
+await writeFile('/workspace/scratch/real-50-summary.json',JSON.stringify(report,null,2));
+console.log(JSON.stringify({samples:report.samples,fieldDateCount:fields,rawDateCount:textDates,nameCount:names,averageMs:avg}));

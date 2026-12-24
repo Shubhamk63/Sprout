@@ -121,7 +121,7 @@ export function productFromLabel(lines) {
 // Keep the line boundaries from each OCR pass. A date without a clear
 // label is a choice for the user, never an inferred use-by date.
 const monthNames = "JAN FEB MAR APR MAY JUN JUL AUG SEP OCT NOV DEC".split(" ");
-const labelPattern = /(?<![A-Z])(?:BEST[\s.-]*(?:BEFORE|BEF|BY|IF\s+USED\s+BY)|B[ .-]*B(?:[ .-]*E)?|USE[\s.-]*(?:BEFORE|BY)|EXP(?:IRY|IRES?|IRATION)?|M[ .-]*F[ .-]*[DG]|MFGD|MANUFACTURED?|MANUFACTURING|DATE OF MANUFACTURE|PACK(?:ING|AGED|ED)?|P[ .-]*K[ .-]*D|PROD(?:UCED|UCTION)?|LOT|BATCH|SELL[\s-]*BY|MRP|P\.?K\.?G)(?![A-Z])/gi;
+const labelPattern = /(?<![A-Z])(?:BEST[\s.-]*(?:BEFORE|BEF|BY|IF\s+USED\s+BY)|B[ .-]*B(?:[ .-]*E)?|USE[\s.-]*(?:BEFORE|BY)|EXP(?:IRY|IRES?|IRATION)?|M[ .-]*F[ .-]*[DG]|MFGD|MANUFACTURED?|MANUFACTURING|DATE OF MANUFACTURE|PACK(?:ING|AGED|ED)?|P[ .-]*K[ .-]*D|PROD(?:UCED|UCTION)?|LOT|BATCH|SELL[\s-]*BY|MRP|P\.?K\.?G|소비기한|유통기한|까지)(?![A-Z])/giu;
 const excluded = /^(?:M|P|LOT|BATCH|SELL|DATE OF)/i;
 const months = "(?:JAN(?:UARY)?|FEB(?:RUARY)?|MAR(?:CH)?|APR(?:IL)?|MAY|JUN(?:E)?|JUL(?:Y)?|AUG(?:UST)?|SEP(?:T(?:EMBER)?)?|OCT(?:OBER)?|NOV(?:EMBER)?|DEC(?:EMBER)?)";
 const gap = "[ .,/’'-]*";
@@ -139,7 +139,7 @@ const dates = new RegExp([
 
 function cleanStamp(value) {
   return value.normalize("NFKC").toUpperCase().replace(/[–—−]/g,"-")
-    .replace(/\s+/g," ").trim().replace(/\b0CT/g,"OCT").replace(/\bN0V/g,"NOV")
+    .replace(/\s+/g," ").trim().replace(/(?<=\d)(?=(?!(?:ST|ND|RD|TH)\b)[A-HJ-NP-Z])/g," ").replace(/\b0CT/g,"OCT").replace(/\bN0V/g,"NOV")
     .replace(/\bDECEMBER\b/g,"DEC").replace(/\bEX[PР]/g,"EXP")
     .replace(/\b(EXPIRY|EXPIRATION|EXP|MFG|MFD|PKD|USEBY|BESTBEFORE)[.:-]*(?:DATE|DT)\b/g,"$1 ")
     .replace(/\b(BESTBEFORE|BESTBY|USEBY|EXPIRY|BBE|EXP)(?=JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)/g,"$1 ")
@@ -162,6 +162,15 @@ function stampDates(value, type, evidence) {
   const dmy=/\bDD[ ./-]*MM[ ./-]*Y{2}(?:YY)?\b/.test(value);
   const mdy=/\bMM[ ./-]*DD[ ./-]*Y{2}(?:YY)?\b/.test(value);
   const orderKnown=dmy!==mdy;
+  // Korean packages commonly print YY.MM.DD (for example 25.10.10).
+  // Preserve the existing day-first interpretation as an alternative when
+  // all three components are <= 12/31; never silently choose between them.
+  const yyFirst=/\b(\d{2})\.(\d{1,2})\.(\d{1,2})(?=\b|\s)/.exec(value);
+  if(yyFirst){
+    const y=+yyFirst[1],m=+yyFirst[2],d=+yyFirst[3];
+    const iso=calendar(d,m,2000+y);
+    if(iso && !orderKnown)found.push({exp:iso,type,evidence,ambiguous:true});
+  }
   for (const match of value.matchAll(dates)) {
     if (/^[A-Z]+[ .,’/-]*20\d\d$/.test(match[0])) continue;
     const i=match.findIndex((part,index)=>index>0 && part!==undefined);
@@ -203,7 +212,7 @@ export function inspectDates(lines) {
     for(const {label,part} of segments) {
       const detail=part.replace(/^[ .():=#-]*(?:DATE|END|OF|DT)?[ .():=#-]*/,"");
       const evidence=(label+" "+detail).trim().slice(0,100);
-      const type=!label?"Unknown":/^B/.test(label)?"Best-before":"Use-by";
+      const type=!label?"Unknown":/^B/.test(label)||label.includes("유통기한")?"Best-before":"Use-by";
       if(label && (!detail || /^(?:DATE|DT|END|OF|ON|BEFORE|USE BY)\W*$/.test(detail))) {
         carry=label;
         remaining=2;
@@ -378,6 +387,24 @@ function enhance(canvas) {
   g.putImageData(frame,0,0);
 }
 
+// A clean black/white pass is especially useful for dot-matrix expiry stamps
+// on grey or reflective film. Otsu's threshold avoids a fixed brightness
+// assumption; the original colour/contrast passes remain available in reads.
+function binarize(canvas) {
+  const g=canvas.getContext("2d"), frame=g.getImageData(0,0,canvas.width,canvas.height), p=frame.data;
+  const hist=new Uint32Array(256); let total=0;
+  for(let i=0;i<p.length;i+=4){const v=(77*p[i]+150*p[i+1]+29*p[i+2])>>8;hist[v]++;total++;}
+  let sum=0;for(let i=0;i<256;i++)sum+=i*hist[i];
+  let weight=0,between=0,sumBackground=0,cut=128;
+  for(let i=0;i<256;i++){
+    weight+=hist[i];if(!weight)continue;const rest=total-weight;if(!rest)break;
+    sumBackground+=i*hist[i];const mean=sumBackground/weight, other=(sum-sumBackground)/rest;
+    const score=weight*rest*(mean-other)*(mean-other);if(score>between){between=score;cut=i;}
+  }
+  for(let i=0;i<p.length;i+=4){const v=(77*p[i]+150*p[i+1]+29*p[i+2])>>8;const out=v<cut?0:255;p[i]=p[i+1]=p[i+2]=out;}
+  g.putImageData(frame,0,0);
+}
+
 function dateBand(blocks,scale,page) {
   const rows=(blocks||[]).flatMap(b=>b.paragraphs||[]).flatMap(p=>p.lines||[]);
   const row=rows.find(line=>/\b(?:EXP|EXPIRY|EXPIRES|USE[ -]?BY|BEST[ -]?BEFORE|BBE?)\b/i.test(line.text) && line.bbox);
@@ -532,6 +559,15 @@ export async function readLabel(worker,page,rect,progress=()=>{},onPartial=()=>{
        !result.lines.every(line=>/\b(MFG|MFD|PKD|MANUFACTURED|PACKED|BATCH|LOT|PROD)\b/i.test(line))) {
       progress("Reading the printed digits separately");
       await recoverDigits(worker,page,box,first.blocks,scale,reads);
+      result=analyseReads(reads);
+    }
+    // Keep a thresholded numeric pass when a visible date is present. This
+    // catches dot-matrix strokes that the colour pass confuses (2/7, 5/6),
+    // while leaving every candidate visible for review.
+    if(!rect && result.lines.some(line=>/20\d{2}[.\/-]\d{1,2}[.\/-]\d{1,2}/.test(line))){
+      progress("Checking the stamp in black and white");
+      binarize(canvas);
+      await pass(canvas,7);
       result=analyseReads(reads);
     }
     return {...result,...stats};

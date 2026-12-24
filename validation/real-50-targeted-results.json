@@ -1,0 +1,75 @@
+{
+  "files": 7,
+  "rows": [
+    {
+      "file": "08-000008.jpg",
+      "ms": 11289,
+      "name": "",
+      "date": "",
+      "type": "Unknown",
+      "choices": "",
+      "text": "2027.46.27",
+      "status": "Deep scan complete. Check the printed digits."
+    },
+    {
+      "file": "22-000022.jpg",
+      "ms": 1993,
+      "name": "",
+      "date": "",
+      "type": "Unknown",
+      "choices": "14 Oct 2025 · Check type25.10.14.A1.F225 Oct 2014 · Check type25.10.14.A1.F2",
+      "text": "25.10.14.A1.F2",
+      "status": "Deep scan complete. Check the printed digits."
+    },
+    {
+      "file": "23-000023.jpg",
+      "ms": 1973,
+      "name": "",
+      "date": "",
+      "type": "Unknown",
+      "choices": "10 Oct 2025 · Check type25.10.10 A1 F225 Oct 2010 · Check type25.10.10 A1 F2",
+      "text": "25.10.10A1F2",
+      "status": "Deep scan complete. Check the printed digits."
+    },
+    {
+      "file": "28-000028.jpg",
+      "ms": 1339,
+      "name": "",
+      "date": "",
+      "type": "Unknown",
+      "choices": "10 Feb 2026 · Check type26.02.10 A126 Feb 2010 · Check type26.02.10 A1",
+      "text": "26.02.10 A1",
+      "status": "Deep scan complete. Check the printed digits."
+    },
+    {
+      "file": "29-000029.jpg",
+      "ms": 2850,
+      "name": "",
+      "date": "2026-08-02",
+      "type": "Unknown",
+      "choices": "2 Aug 2026 · Check type2026.08.02 H1",
+      "text": "026.08.02H1\n2026.08.02H1 DH]\n2026.08.02H1",
+      "status": "Deep scan complete. Check the printed digits."
+    },
+    {
+      "file": "44-000044.jpg",
+      "ms": 1338,
+      "name": "",
+      "date": "",
+      "type": "Unknown",
+      "choices": "",
+      "text": "26.02.023:53",
+      "status": "Deep scan complete. Check the printed digits."
+    },
+    {
+      "file": "49-000049.jpg",
+      "ms": 1511,
+      "name": "",
+      "date": "",
+      "type": "Unknown",
+      "choices": "2 Sept 2025 · Check type2025.09.02/21351 Mar 2026 · Check type2026.03.01/8",
+      "text": "2025.09.02/2135\n2026.03.01/8",
+      "status": "Deep scan complete. Check the printed digits."
+    }
+  ]
+}

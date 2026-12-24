@@ -1,0 +1,505 @@
+{
+  "files": 50,
+  "rows": [
+    {
+      "file": "01-000001.jpg",
+      "ms": 10883,
+      "name": "",
+      "date": "",
+      "type": "Unknown",
+      "choices": "2 Jul 2006 · Check type02 7.06.267 Feb 2006 · Check type02 7.06.2626 Jun 2027 · Check type2027.06.26",
+      "text": "CIAY\n2027.06.26\nLOT NO 543123\nLOTNO\nTX]\n02 7.06.26\nLOT NO\n£43123",
+      "status": "Deep scan complete. Check the printed digits."
+    },
+    {
+      "file": "02-000002.jpg",
+      "ms": 3942,
+      "name": "",
+      "date": "",
+      "type": "Unknown",
+      "choices": "11 Dec 2025 · Check type2025.12.11",
+      "text": "2025.12.11\n42A2106\n2025.12\nLIX SM 210%",
+      "status": "Deep scan complete. Check the printed digits."
+    },
+    {
+      "file": "03-000003.jpg",
+      "ms": 2513,
+      "name": "",
+      "date": "",
+      "type": "Unknown",
+      "choices": "12 May 2026 · Check type2026.05.12",
+      "text": "2026.05.12",
+      "status": "Deep scan complete. Check the printed digits."
+    },
+    {
+      "file": "04-000004.jpg",
+      "ms": 4722,
+      "name": "",
+      "date": "",
+      "type": "Unknown",
+      "choices": "14 Feb 2027 · Check type2027.02.14 167.14 Feb 2016 · Check type02.14 16:0414 Feb 2022 · Check type2022.02.14 16:01",
+      "text": "83508\n2022.02.14 16:01\n083 SO8\" $3 Lo\n> 2027 02.14 16:0\"\nL027 02.14 167\n2027.02.14 167.\n02.14 16:04\n2022.02.14 1674",
+      "status": "Deep scan complete. Check the printed digits."
+    },
+    {
+      "file": "05-000005.jpg",
+      "ms": 19604,
+      "name": "",
+      "date": "",
+      "type": "Unknown",
+      "choices": "2 Jul 2026 · Check type2026.07.02",
+      "text": "21:50\n2026.07.02\na\nCA4\npo\n33%",
+      "status": "Deep scan complete. Check the printed digits."
+    },
+    {
+      "file": "06-000006.jpg",
+      "ms": 2038,
+      "name": "",
+      "date": "",
+      "type": "Unknown",
+      "choices": "17 Feb 2026 · Check type2026.02.17",
+      "text": "2026.02.17\nA111403",
+      "status": "Deep scan complete. Check the printed digits."
+    },
+    {
+      "file": "07-000007.jpg",
+      "ms": 5110,
+      "name": "",
+      "date": "",
+      "type": "Unknown",
+      "choices": "25 Jun 2026 · Check type25.06.2626 Jun 2025 · Check type26.06.25",
+      "text": "25.06.26\n26.06.25\n22:06 A03",
+      "status": "Deep scan complete. Check the printed digits."
+    },
+    {
+      "file": "08-000008.jpg",
+      "ms": 1969,
+      "name": "",
+      "date": "",
+      "type": "Unknown",
+      "choices": "",
+      "text": "2027.46.27",
+      "status": "Deep scan complete. Check the printed digits."
+    },
+    {
+      "file": "09-000009.jpg",
+      "ms": 2928,
+      "name": "",
+      "date": "",
+      "type": "Unknown",
+      "choices": "29 Oct 2026 · Check typeP5 2026.10.29 9091",
+      "text": "P5 2026.10.29 9091\nP3\nES\n2026.10.29 09M\nPs 2026.10.29 0",
+      "status": "Deep scan complete. Check the printed digits."
+    },
+    {
+      "file": "10-000010.jpg",
+      "ms": 15030,
+      "name": "",
+      "date": "",
+      "type": "Unknown",
+      "choices": "",
+      "text": "5009\n(11)\neae\n29599\non\nwoe\n00\nave %en",
+      "status": "Deep scan complete. Check the printed digits."
+    },
+    {
+      "file": "11-000011.jpg",
+      "ms": 2541,
+      "name": "",
+      "date": "",
+      "type": "Unknown",
+      "choices": "",
+      "text": "026.0-0 ii\" 0000",
+      "status": "Deep scan complete. Check the printed digits."
+    },
+    {
+      "file": "12-000012.jpg",
+      "ms": 2189,
+      "name": "",
+      "date": "",
+      "type": "Unknown",
+      "choices": "23 Mar 2026 · Check type2026-03-23",
+      "text": "ICIAY\n2026-03-23",
+      "status": "Deep scan complete. Check the printed digits."
+    },
+    {
+      "file": "13-000013.jpg",
+      "ms": 1944,
+      "name": "",
+      "date": "",
+      "type": "Unknown",
+      "choices": "",
+      "text": "2026.03.20A",
+      "status": "Deep scan complete. Check the printed digits."
+    },
+    {
+      "file": "14-000014.jpg",
+      "ms": 2986,
+      "name": "",
+      "date": "",
+      "type": "Unknown",
+      "choices": "26 Jan 2031 · Check type26.01.31",
+      "text": "26.01.31\n7421\nof 04.31",
+      "status": "Deep scan complete. Check the printed digits."
+    },
+    {
+      "file": "15-000015.jpg",
+      "ms": 2064,
+      "name": "",
+      "date": "",
+      "type": "Unknown",
+      "choices": "2 Sept 2025 · Check type2025.09.02-21351 Mar 2026 · Check type2026.03.01/A",
+      "text": "2025.09.02-2135\n2026.03.01/A",
+      "status": "Deep scan complete. Check the printed digits."
+    },
+    {
+      "file": "16-000016.jpg",
+      "ms": 3018,
+      "name": "",
+      "date": "",
+      "type": "Unknown",
+      "choices": "22 Jan 2026 · Check type2026.01.22",
+      "text": "2026.01.22\n2B310437",
+      "status": "Deep scan complete. Check the printed digits."
+    },
+    {
+      "file": "17-000017.jpg",
+      "ms": 2838,
+      "name": "",
+      "date": "",
+      "type": "Unknown",
+      "choices": "25 Nov 2026 · Check type2026.11.25",
+      "text": "2026.11.25",
+      "status": "Deep scan complete. Check the printed digits."
+    },
+    {
+      "file": "18-000018.jpg",
+      "ms": 12250,
+      "name": "",
+      "date": "",
+      "type": "Unknown",
+      "choices": "",
+      "text": "boon\nas\n«% 1 2 o { “ | ‘",
+      "status": "Deep scan found no clear lines. Try a closer photo."
+    },
+    {
+      "file": "19-000019.jpg",
+      "ms": 5326,
+      "name": "",
+      "date": "",
+      "type": "Unknown",
+      "choices": "9 Apr 2026 · Check type2026.04.098 Apr 2026 · Check type2026.04.08 PY SEAS",
+      "text": "2025.07.108\nYE\n2026.04.09\n2025.07.108 _\n2025.07.10B |\n2026.04.08 py seas",
+      "status": "Deep scan complete. Check the printed digits."
+    },
+    {
+      "file": "20-000020.jpg",
+      "ms": 38116,
+      "name": "",
+      "date": "",
+      "type": "Unknown",
+      "choices": "",
+      "text": "2025.10.09A-5\n77\nton\nZen\nNG\nAY\nON\nZe\nBe\nNE\nJo\nri\nfd\n24\ngi\nAER",
+      "status": "Deep scan complete. Check the printed digits."
+    },
+    {
+      "file": "21-000021.jpg",
+      "ms": 1971,
+      "name": "",
+      "date": "",
+      "type": "Unknown",
+      "choices": "",
+      "text": "25.10.10AH",
+      "status": "Deep scan complete. Check the printed digits."
+    },
+    {
+      "file": "22-000022.jpg",
+      "ms": 2055,
+      "name": "",
+      "date": "",
+      "type": "Unknown",
+      "choices": "25 Oct 2014 · Check type25.10.14.A1.F2",
+      "text": "25.10.14.A1.F2",
+      "status": "Deep scan complete. Check the printed digits."
+    },
+    {
+      "file": "23-000023.jpg",
+      "ms": 1895,
+      "name": "",
+      "date": "",
+      "type": "Unknown",
+      "choices": "",
+      "text": "25.10.10A1F2",
+      "status": "Deep scan complete. Check the printed digits."
+    },
+    {
+      "file": "24-000024.jpg",
+      "ms": 16023,
+      "name": "",
+      "date": "",
+      "type": "Unknown",
+      "choices": "",
+      "text": "x. 5\nwu. ay\n- am",
+      "status": "Deep scan found no clear lines. Try a closer photo."
+    },
+    {
+      "file": "25-000025.jpg",
+      "ms": 4871,
+      "name": "",
+      "date": "",
+      "type": "Unknown",
+      "choices": "",
+      "text": "2026.06.11A\nTHA",
+      "status": "Deep scan complete. Check the printed digits."
+    },
+    {
+      "file": "26-000026.jpg",
+      "ms": 4235,
+      "name": "",
+      "date": "",
+      "type": "Unknown",
+      "choices": "13 Nov 2025 · Check type2025.11.13",
+      "text": "HICIAY\n2025.11.13\nDIX]\n© 2025.11.13",
+      "status": "Deep scan complete. Check the printed digits."
+    },
+    {
+      "file": "27-000027.jpg",
+      "ms": 12334,
+      "name": "",
+      "date": "",
+      "type": "Unknown",
+      "choices": "",
+      "text": "EC 2T-14.2026\nAt\nFOTE7\n008 ode\n888 inte!\ni 8\n8-8\n099% any",
+      "status": "Deep scan complete. Check the printed digits."
+    },
+    {
+      "file": "28-000028.jpg",
+      "ms": 1336,
+      "name": "",
+      "date": "",
+      "type": "Unknown",
+      "choices": "26 Feb 2010 · Check type26.02.10 A1",
+      "text": "26.02.10 A1",
+      "status": "Deep scan complete. Check the printed digits."
+    },
+    {
+      "file": "29-000029.jpg",
+      "ms": 2893,
+      "name": "",
+      "date": "",
+      "type": "Unknown",
+      "choices": "",
+      "text": "026.08.02H1\n2026.08.02H1 DH]\n2026.08.02H1",
+      "status": "Deep scan complete. Check the printed digits."
+    },
+    {
+      "file": "30-000030.jpg",
+      "ms": 42691,
+      "name": "",
+      "date": "",
+      "type": "Unknown",
+      "choices": "",
+      "text": "MA6\n28.08.1 1644\nCIS\nox\nnD\nISS\nna\nos =\nNv\n08.1\nrd\nWN\nHr\nN . ARN . A pit",
+      "status": "Deep scan complete. Check the printed digits."
+    },
+    {
+      "file": "31-000031.jpg",
+      "ms": 11073,
+      "name": "",
+      "date": "",
+      "type": "Unknown",
+      "choices": "",
+      "text": "Paag\neago\n85 sredlap\nheo\nru\nSup @\nagen %%",
+      "status": "Deep scan complete. Check the printed digits."
+    },
+    {
+      "file": "32-000032.jpg",
+      "ms": 5467,
+      "name": "",
+      "date": "",
+      "type": "Unknown",
+      "choices": "",
+      "text": "4\n0098070\n80000 111\n11\nL soghe,\ng000g\n0O\n200000\n100000",
+      "status": "Deep scan complete. Check the printed digits."
+    },
+    {
+      "file": "33-000033.jpg",
+      "ms": 19547,
+      "name": "",
+      "date": "",
+      "type": "Unknown",
+      "choices": "",
+      "text": ":: IYtLE\n50 eo ® ° C\n° ° ° ° od\n000 099\n00000. 990\noe ©\nCX]\neo o\nCX J\n© 0000\n©0000 000 0\n00 000 oo",
+      "status": "Deep scan complete. Check the printed digits."
+    },
+    {
+      "file": "34-000034.jpg",
+      "ms": 17644,
+      "name": "",
+      "date": "",
+      "type": "Unknown",
+      "choices": "",
+      "text": "..1F\nTae ee vee ve ®8ag0 000 ° (YY)\n» e © * ? 9 3 [J ° ° ®e oo e ° e\nee ° 1) e o ° ° oe © 0) ° °\nLJ LJ ° ™ 1] [] ( 1) LJ [) c : i 9 e\n° ee oo [1] v gs ww we '@ ° ° e © ® °\n*Q0\nvee\nQe O°\n9 000\n(XX)\n00000 000\n29\nae\nQo\neee\nA J\nee\n90009 ooo\n906\noo\n(11)\nCALL ee ° 1) e o [3 ° [11 11 JT J LJ [J ° ’\n[SER J ®. ® se oo [13 ves wv \"we ‘as ° [J ® oo e © [J] [3 [4 “ing",
+      "status": "Deep scan complete. Check the printed digits."
+    },
+    {
+      "file": "35-000035.jpg",
+      "ms": 7806,
+      "name": "",
+      "date": "",
+      "type": "Unknown",
+      "choices": "",
+      "text": "99\naetoe onardo\nag\n2\n09\n8\n:\n: :\n.",
+      "status": "Deep scan complete. Check the printed digits."
+    },
+    {
+      "file": "36-000036.jpg",
+      "ms": 5106,
+      "name": "",
+      "date": "",
+      "type": "Unknown",
+      "choices": "26 Aug 2026 · Check type2026.08.26",
+      "text": "2026.08.26\n1148F3\n2026.05. 261\n11:48 8 F3\n11:48 18\nFA\n2026.08. 761",
+      "status": "Deep scan complete. Check the printed digits."
+    },
+    {
+      "file": "37-000037.jpg",
+      "ms": 10178,
+      "name": "",
+      "date": "",
+      "type": "Unknown",
+      "choices": "17 Jul 2026 · Check type2026.07.17",
+      "text": "2026.07.17\n22:59 CFIF\nE\n0026.07.17 IA\n02:59 chat 3\n2026.07.17 MK\ndl < 2 .\nJ :/ Pons nd N — . .\n> . ‘r ha — 3\nS ) : 9 ’ oe |",
+      "status": "Deep scan complete. Check the printed digits."
+    },
+    {
+      "file": "38-000038.jpg",
+      "ms": 2899,
+      "name": "",
+      "date": "",
+      "type": "Unknown",
+      "choices": "12 Feb 2027 · Check type2027.02.12/K",
+      "text": "2027.02.12/K",
+      "status": "Deep scan complete. Check the printed digits."
+    },
+    {
+      "file": "39-000039.jpg",
+      "ms": 7613,
+      "name": "",
+      "date": "",
+      "type": "Unknown",
+      "choices": "",
+      "text": ".\n:\n.0...\n: :.\ntoadep",
+      "status": "Deep scan complete. Check the printed digits."
+    },
+    {
+      "file": "40-000040.jpg",
+      "ms": 2125,
+      "name": "",
+      "date": "",
+      "type": "Unknown",
+      "choices": "11 Oct 2025 · Check type2025.10.11",
+      "text": "2025.10.11\n1025DWEHB1",
+      "status": "Deep scan complete. Check the printed digits."
+    },
+    {
+      "file": "41-000041.jpg",
+      "ms": 4607,
+      "name": "",
+      "date": "",
+      "type": "Unknown",
+      "choices": "11 Oct 2025 · Check type2025.10.11",
+      "text": "2025.10.11\n1052DWEHB25\n1 Hy %",
+      "status": "Deep scan complete. Check the printed digits."
+    },
+    {
+      "file": "42-000042.jpg",
+      "ms": 1864,
+      "name": "",
+      "date": "",
+      "type": "Unknown",
+      "choices": "",
+      "text": "No text detected.",
+      "status": "Deep scan found no clear lines. Try a closer photo."
+    },
+    {
+      "file": "43-000043.jpg",
+      "ms": 1436,
+      "name": "",
+      "date": "",
+      "type": "Unknown",
+      "choices": "",
+      "text": "10.1409:45 PA",
+      "status": "Deep scan complete. Check the printed digits."
+    },
+    {
+      "file": "44-000044.jpg",
+      "ms": 1329,
+      "name": "",
+      "date": "",
+      "type": "Unknown",
+      "choices": "",
+      "text": "26.02.023:53",
+      "status": "Deep scan complete. Check the printed digits."
+    },
+    {
+      "file": "45-000045.jpg",
+      "ms": 8582,
+      "name": "",
+      "date": "",
+      "type": "Unknown",
+      "choices": "21 Apr 2027 · Check typeTOLL 2027/04/21",
+      "text": "IAV\nTOlL 2027/04/21\nL\n2027/04/21",
+      "status": "Deep scan complete. Check the printed digits."
+    },
+    {
+      "file": "46-000046.jpg",
+      "ms": 1444,
+      "name": "",
+      "date": "",
+      "type": "Unknown",
+      "choices": "",
+      "text": "20250.10D",
+      "status": "Deep scan complete. Check the printed digits."
+    },
+    {
+      "file": "47-000047.png",
+      "ms": 1841,
+      "name": "",
+      "date": "",
+      "type": "Unknown",
+      "choices": "14 Apr 2027 · Check type2027.04.14 15:55",
+      "text": "2027.04.14 15:55",
+      "status": "Deep scan complete. Check the printed digits."
+    },
+    {
+      "file": "48-000048.jpg",
+      "ms": 3396,
+      "name": "",
+      "date": "",
+      "type": "Unknown",
+      "choices": "26 Jun 2012 · Check type26.06.12 MX F11140 000",
+      "text": "26.06.12XF1I1401:33CB\n26.06.12 mx F11140 000\n.06.\n12 MX",
+      "status": "Deep scan complete. Check the printed digits."
+    },
+    {
+      "file": "49-000049.jpg",
+      "ms": 1502,
+      "name": "",
+      "date": "",
+      "type": "Unknown",
+      "choices": "2 Sept 2025 · Check type2025.09.02/21351 Mar 2026 · Check type2026.03.01/8",
+      "text": "2025.09.02/2135\n2026.03.01/8",
+      "status": "Deep scan complete. Check the printed digits."
+    },
+    {
+      "file": "50-000050.jpg",
+      "ms": 12189,
+      "name": "",
+      "date": "",
+      "type": "Unknown",
+      "choices": "30 Sept 2025 · Check type2025.09.30",
+      "text": "IYALC\n2025.09.30\n“ 2 id \\ y . : 3 \\\nMA\nAYA\nV4\n/ Ji\n3 i 3",
+      "status": "Deep scan complete. Check the printed digits."
+    }
+  ]
+}

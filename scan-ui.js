@@ -145,6 +145,7 @@ export function showScanner({modal,edit,createWorker,dialog,esc,button,ico}) {
       "No full expiry date found. Drag a box around the stamp and tap Deep scan, or take a closer photo with less glare.";
     function selectDate(hit) {
       fill(hit);
+      unclassified=!!hit && hit.type==="Unknown";
       if(!hit)note.textContent=guidance;
       else if(hit.type==="Unknown")note.textContent=human(hit.exp)+" is unclassified. It could be a production or purchase date. Verify the type or clear it.";
       for(const [i,b] of [...choices.children].entries()){
@@ -164,10 +165,14 @@ export function showScanner({modal,edit,createWorker,dialog,esc,button,ico}) {
       choices.append(b);
     });
     $("#stamp-choices").hidden=options.length===0;
-    if(!manualDate)selectDate(choice);
+    // An unlabelled but unambiguous date is shown for confirmation. Sprout
+    // still blocks saving until the person assigns its meaning.
+    const safeUnknown=options.length===1 && options[0].type==="Unknown" && !options[0].ambiguous ? options[0] : null;
+    if(!manualDate)selectDate(choice||safeUnknown);
     else note.textContent="Your date was kept. Select a result above the date field to change it.";
     date.oninput=type.onchange=()=>{
       manualDate=true;
+      unclassified=type.value==="Unknown";
       for(const b of choices.children){b.setAttribute("aria-pressed","false");b.style.background="white";}
       note.textContent=date.value?"Verify the date and type before saving.":guidance;
     };
@@ -339,6 +344,9 @@ export function showScanner({modal,edit,createWorker,dialog,esc,button,ico}) {
       cancel=()=>rejectScan(new Error("closed"));
       timer=setTimeout(()=>rejectScan(new Error("timeout")),75000);
       const base=location.origin, bundled=window.ocrAssets?.();
+      // Keep the bundled English worker as the reliable base path. Korean
+      // language data is shipped for future opt-in use, but a missing or
+      // slow secondary language asset must never disable ordinary scanning.
       const pending=createWorker("eng",1,{
         workerPath:bundled?.workerPath||base+"/worker.min.js",
         workerBlobURL:false,corePath:base+"/tesseract-core-lstm.wasm.js",langPath:base,
